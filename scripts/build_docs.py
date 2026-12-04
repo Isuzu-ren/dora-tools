@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import shutil
 import sys
@@ -23,6 +24,20 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 INDEX = ROOT / "index"
 TOOLS_JSON = INDEX / "tools.json"
+
+# 示例参数里的占位符 -> 这台机器上的真实根。只用于 index.html 的「来源」提示，
+# 文档页里仍然写占位符（换机器照抄）。可用 DORA_DATA 覆盖。
+DATA_ROOT = Path(os.environ.get("DORA_DATA", "D:/research/DORA/data")).expanduser()
+ROOTS = {
+    "DORA_DATA": DATA_ROOT.as_posix(),
+    "repo": ROOT.as_posix(),
+    "work": (ROOT / "examples" / "_work").as_posix(),
+    "temp_dir": "",
+}
+ROOT_NOTES = {
+    "temp_dir": "本次运行时的临时目录，跑完即清理；通常是同一示例链里上一个工具的产物",
+    "work": "示例脚本的中间目录 examples/_work（不入库）",
+}
 
 REL_ORDER = {"★★★": 0, "★★": 1, "★": 2, "○": 3}
 
@@ -432,7 +447,8 @@ HTML_TPL = """<!DOCTYPE html>
 <meta charset="utf-8">
 <title>DORA 工具库 · {n_total} 件</title>
 <style>
-  :root {{ --bd:#d8dee6; --fg:#1f2328; --mut:#5b6673; --bg:#fbfcfd; --hl:#0b5cad; }}
+  :root {{ --bd:#d8dee6; --fg:#1f2328; --mut:#5b6673; --bg:#fbfcfd; --hl:#0b5cad;
+           --line:#d8dee6; --dim:#5b6673; --tipbg:#1b2026; --tipfg:#e3eaf2; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--fg); background:var(--bg); }}
   header {{ padding:18px 24px 10px; border-bottom:1px solid var(--bd); background:#fff; position:sticky; top:0; z-index:5; }}
@@ -472,6 +488,16 @@ HTML_TPL = """<!DOCTYPE html>
   #lb .hint {{ position:absolute; left:16px; top:16px; color:#9fb0c2; font-size:12px; }}
   figcaption {{ font-size:12px; color:var(--dim); margin-top:6px; }}
   .dim {{ color:var(--dim); font-size:13px; }}
+  .src {{ border-bottom:1px dotted #9db2c8; cursor:help; }}
+  .src:hover {{ color:var(--hl); border-bottom-color:var(--hl); }}
+  .srcmark {{ color:var(--hl); cursor:help; border-bottom:1px dotted var(--hl); font-size:12px; }}
+  #tip {{ position:fixed; left:0; top:0; z-index:60; max-width:min(470px,92vw); padding:9px 11px;
+          border-radius:7px; background:var(--tipbg); color:var(--tipfg); font-size:12px;
+          line-height:1.62; white-space:pre-line; word-break:break-all;
+          box-shadow:0 8px 26px rgba(12,18,26,.3); pointer-events:none;
+          opacity:0; transition:opacity .12s ease; }}
+  #tip.on {{ opacity:1; }}
+  #tip .hd {{ color:#93b8e0; }}
   h3 {{ font-size:14px; margin:18px 0 6px; color:var(--mut); }}
   .empty {{ color:var(--mut); padding:30px; }}
 </style>
@@ -500,8 +526,10 @@ HTML_TPL = """<!DOCTYPE html>
   <div class="canvas" id="lbCanvas"><img id="lbImg" alt=""></div>
   <div class="cap" id="lbCap"></div>
 </div>
+<div id="tip"></div>
 <script>
 const DATA = {data};
+const ROOTS = {roots};
 // ---- 图片灯箱：点击放大，滚轮/按钮缩放，拖动平移 ----
 let lbScale = 1, lbX = 0, lbY = 0, lbDrag = null;
 function lbApply() {{
@@ -535,6 +563,48 @@ const q = document.getElementById('q'), dom = document.getElementById('dom');
 const list = document.getElementById('list'), detail = document.getElementById('detail');
 
 function esc(s) {{ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }}
+// ---- 悬停提示：示例输入的来源。仓库里没有数据，所以绝对路径只在本地有意义 ----
+const tipEl = document.getElementById('tip');
+const attr = s => esc(s).replace(/"/g, '&quot;').replace(/\\n/g, '&#10;');
+function baseOf(s) {{ return String(s).split(/[（(，,；;\\s]+/)[0].split('/').pop(); }}
+function srcLabel(s) {{
+  const base = ROOTS[s.root] || '';
+  let t = (s.arg ? s.arg + '  ·  ' : '') + '<' + s.root + '>\\n  ' + (s.rel || '（整个数据根）');
+  if (base) t += '\\n  本机 → ' + base + (s.rel ? '/' + s.rel : '');
+  else if (s.note) t += '\\n  ' + s.note;
+  if (s.exists === true) t += '\\n  ✓ 构建本页时存在' + (s.size ? ' · ' + s.size : '');
+  if (s.exists === false) t += '\\n  ✗ 构建本页时未找到，数据需另行准备';
+  return t;
+}}
+function headOf(list) {{
+  const mid = list.every(s => s.root === 'temp_dir');
+  return mid ? '示例输入由示例链上游生成（仓库不含中间产物）'
+             : '示例输入来源（本机路径，仓库不含数据）';
+}}
+const tipOf = list => headOf(list) + '\\n\\n' + list.map(srcLabel).join('\\n\\n');
+let tipOn = null;
+function placeTip(x, y) {{
+  const pad = 16, r = tipEl.getBoundingClientRect();
+  let lx = x + pad, ly = y + pad;
+  if (lx + r.width > window.innerWidth - 10) lx = x - r.width - pad;
+  if (ly + r.height > window.innerHeight - 10) ly = y - r.height - pad;
+  tipEl.style.left = Math.max(8, lx) + 'px';
+  tipEl.style.top = Math.max(8, ly) + 'px';
+}}
+document.addEventListener('mouseover', e => {{
+  const el = e.target.closest('[data-tip]');
+  if (!el) return;
+  tipOn = el;
+  tipEl.textContent = el.getAttribute('data-tip') || '';
+  tipEl.classList.add('on');
+  placeTip(e.clientX, e.clientY);
+}});
+document.addEventListener('mousemove', e => {{
+  if (!tipOn) return;
+  if (!tipOn.contains(e.target)) {{ tipOn = null; tipEl.classList.remove('on'); return; }}
+  placeTip(e.clientX, e.clientY);
+}});
+document.addEventListener('scroll', () => {{ tipOn = null; tipEl.classList.remove('on'); }}, true);
 function show(rows) {{
   list.innerHTML = rows.map(t => `<div class="item" data-i="${{t.i}}">
       <div class="nm">${{esc(t.name)}}</div>
@@ -570,7 +640,18 @@ function pick(i) {{
     h += `<h3>示例${{t.ex.status === 'constructed' ? '（构造示意，未实际运行）' : '（实际运行）'}}</h3>`;
     if (t.ex.status === 'constructed') h += `<p class="dim">⚠️ 本机缺少该工具所需的外部服务，返回按源码字段结构手写。</p>`;
     if (t.ex.status === 'demo') h += `<p class="dim">⚠️ 工具确实运行了，但输入与适用场景不完全对应，只说明接口怎么用。</p>`;
-    if (t.ex.inputs && t.ex.inputs.length) h += `<p class="dim">数据：${{esc(t.ex.inputs.join('；'))}}</p>`;
+    if (t.ex.inputs && t.ex.inputs.length) {{
+      const srcs = t.ex.sources || [];
+      const parts = t.ex.inputs.map(function (label) {{
+        const hit = srcs.find(function (s) {{
+          return s.rel && s.rel.split('/').pop() === baseOf(label);
+        }});
+        return hit ? `<span class="src" data-tip="${{attr(tipOf([hit]))}}">${{esc(label)}}</span>` : esc(label);
+      }});
+      h += '<p class="dim">数据：' + parts.join('；');
+      if (srcs.length) h += ' <span class="srcmark" data-tip="' + attr(tipOf(srcs)) + '">ⓘ 来源路径</span>';
+      h += '</p>';
+    }}
     if (t.ex.in) h += `<figure><img src="${{t.ex.in}}" alt="示例输入" onclick="openLB(this)" title="点击放大"><figcaption>示例输入</figcaption></figure>`;
     h += `<pre><code>${{esc(t.ex.out)}}</code></pre>`;
     if (t.ex.img) h += `<figure><img src="${{t.ex.img}}" alt="示例输出" onclick="openLB(this)" title="点击放大"><figcaption>${{esc(t.ex.cap||'示例输出')}}</figcaption></figure>`;
@@ -602,6 +683,59 @@ HTML_TPL = HTML_TPL.replace("{{", "{").replace("}}", "}")
 HTML_TPL = HTML_TPL.replace("{{", "{").replace("}}", "}")
 
 
+_PLACEHOLDER = re.compile(r"^<([A-Za-z_]+)>(/[^\s]*)?$")
+
+# 这些参数是「写到哪」，不是「从哪读」，不该出现在输入来源里。
+_SKIP_ARGS = {"out_path", "out_dir", "output_path", "output_dir", "dst_path",
+              "save_path", "temp_dir", "work_dir"}
+
+
+def _human(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} GB"
+
+
+def _input_sources(args, arg: str = "", out: list | None = None) -> list[dict]:
+    """把示例参数里的占位路径还原成「这个输入从哪来」。
+
+    入库时 ``sanitize()`` 已经把本机路径换成了 ``<DORA_DATA>`` / ``<temp_dir>`` 等占位，
+    这里反向解析：记住是哪个参数、挂在哪个根下、相对路径是什么，以及本机现在还在不在。
+    仓库里不带数据，所以真正有用的信息（绝对路径、文件大小）只能在生成本页时现场算。
+    """
+    if out is None:
+        out = []
+    if isinstance(args, dict):
+        for k, v in args.items():
+            if k in _SKIP_ARGS:
+                continue
+            _input_sources(v, k, out)
+    elif isinstance(args, (list, tuple)):
+        for v in args:
+            _input_sources(v, arg, out)
+    elif isinstance(args, str):
+        m = _PLACEHOLDER.match(args.strip())
+        if not m:
+            return out
+        tag, rel = m.group(1), (m.group(2) or "").lstrip("/")
+        base = ROOTS.get(tag)
+        item = {"arg": arg, "root": tag, "rel": rel, "exists": None, "size": None}
+        if base:
+            p = Path(base) / rel
+            item["exists"] = p.exists()
+            if p.is_file():
+                item["size"] = _human(p.stat().st_size)
+            elif p.is_dir():
+                item["size"] = f"{sum(1 for _ in p.iterdir())} 项"
+        if tag in ROOT_NOTES:
+            item["note"] = ROOT_NOTES[tag]
+        if not any(s["root"] == tag and s["rel"] == rel for s in out):
+            out.append(item)
+    return out
+
+
 def example_payload(t: dict, folder: str) -> dict | None:
     """索引页用的示例数据；只读 examples/ 下已有的文件，不重复计算。"""
     ex = ROOT / "examples" / folder / t["name"]
@@ -613,8 +747,11 @@ def example_payload(t: dict, folder: str) -> dict | None:
     out_key = next((k for k in ("out", "mask") if k in figs), None)
     base = f"../examples/{folder}/{t['name']}"
     out_path = ex / "output.json"
+    in_path = ex / "input.json"
+    args = json.loads(in_path.read_text(encoding="utf-8")) if in_path.exists() else {}
     return {
         "inputs": meta.get("inputs", []),
+        "sources": _input_sources(args),
         "in": f"{base}/in.webp" if figs.get("in") else "",
         "img": f"{base}/{figs[out_key]}" if out_key else "",
         "cap": meta.get("caption", ""),
@@ -652,6 +789,7 @@ def render_html(tools: list[dict]) -> str:
     return (HTML_TPL.replace("{n_total}", str(len(tools)))
             .replace("{options}", opts)
             .replace("{data}", json.dumps(data, ensure_ascii=False))
+            .replace("{roots}", json.dumps(ROOTS, ensure_ascii=False))
             .replace("{domains}", json.dumps(domains, ensure_ascii=False)))
 
 
@@ -671,6 +809,9 @@ README_TPL = """# DORA 工具库 · 可读版
 | 看总表 | [`index/INDEX.md`](index/INDEX.md) —— 117 行，按域排序 |
 | 读某件工具 | [`docs/`](docs/) —— 9 个功能域，每域一个 README + 每工具一页 |
 | 看实际效果 | 每页的「示例」段：真实输入的预览图 + 工具原样返回的 JSON + 产物渲染 |
+
+> 索引页里带**虚线下划线**的文件名和「ⓘ 来源路径」可以悬停，看到这条示例输入在本机的完整路径与文件大小。
+> 仓库里不含数据，所以这条提示只在生成本页的那台机器上有意义；换机器请先设 `DORA_DATA` 再重建索引。
 
 ## 目录
 
