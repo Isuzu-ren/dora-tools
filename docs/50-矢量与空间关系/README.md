@@ -5,7 +5,7 @@
 - **叠加与筛选**：`vec.intersect`、`vec.buffer`、`vec.clip`、`vec.filter_by_*`
 - **几何后处理**：`vec.dissolve`、`vec.simplify`、`vec.centroid`、`vec.convex_hull`、`vec.max_polygon`
 - **路网**：`vec.road_centerline_extraction` → `vec.build_graph` → `vec.graph_shortest_path`，
-  外加 `vec.repair_min_edges`（最少抢通路段）
+  外加 `vec.repair_min_edges`（给定起终点的抢通清单）
 
 预警平台里被调用最频繁的是 `vec.raster_stats`（分区统计）：把栅格按行政区/流域/灌区汇总，
 「XX 县平均降雨多少、多少亩受旱」这类问法绝大多数由它一件支撑。
@@ -34,7 +34,7 @@
 | [`vec.nearest`](vec.nearest.md) | ★★ | A | 受灾点最近的安置点/物资库 |
 | [`vec.perimeter`](vec.perimeter.md) | ★★ | A | 水域岸线长度 |
 | [`vec.pixel_to_world`](vec.pixel_to_world.md) | ★★ | A | 把图上位置转成可上报的坐标 |
-| [`vec.repair_min_edges`](vec.repair_min_edges.md) | ★★ | A | 断路情况下最小抢通方案 |
+| [`vec.repair_min_edges`](vec.repair_min_edges.md) | ★★ | A | 单条路径的抢通清单（非全局最小连通修复） |
 | [`vec.road_centerline_extraction`](vec.road_centerline_extraction.md) | ★★ | A | 路网骨架，用于通行分析 |
 | [`vec.simplify`](vec.simplify.md) | ★★ | A | 矢量过大时压缩，便于发布 |
 | [`vec.voronoi`](vec.voronoi.md) | ★ | A | 物资投放点/水文站服务范围 |

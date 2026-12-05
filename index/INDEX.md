@@ -115,7 +115,7 @@
 | 108 | 50-矢量与空间关系 | [`vec.pixel_to_world`](../docs/50-矢量与空间关系/vec.pixel_to_world.md) | ★★ | A | 把图上位置转成可上报的坐标 |
 | 109 | 50-矢量与空间关系 | [`vec.point_in_polygon`](../docs/50-矢量与空间关系/vec.point_in_polygon.md) | ★★★ | A | 站点/村庄是否位于淹没区或风险区 |
 | 110 | 50-矢量与空间关系 | [`vec.raster_stats`](../docs/50-矢量与空间关系/vec.raster_stats.md) | ★★★ | A | 流域内平均降水、行政区平均 LST、耕地平均 NDVI |
-| 111 | 50-矢量与空间关系 | [`vec.repair_min_edges`](../docs/50-矢量与空间关系/vec.repair_min_edges.md) | ★★ | A | 断路情况下最小抢通方案 |
+| 111 | 50-矢量与空间关系 | [`vec.repair_min_edges`](../docs/50-矢量与空间关系/vec.repair_min_edges.md) | ★★ | A | 单条路径的抢通清单（非全局最小连通修复） |
 | 112 | 50-矢量与空间关系 | [`vec.road_centerline_extraction`](../docs/50-矢量与空间关系/vec.road_centerline_extraction.md) | ★★ | A | 路网骨架，用于通行分析 |
 | 113 | 50-矢量与空间关系 | [`vec.simplify`](../docs/50-矢量与空间关系/vec.simplify.md) | ★★ | A | 矢量过大时压缩，便于发布 |
 | 114 | 50-矢量与空间关系 | [`vec.voronoi`](../docs/50-矢量与空间关系/vec.voronoi.md) | ★ | A | 物资投放点/水文站服务范围 |

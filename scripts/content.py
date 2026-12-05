@@ -56,7 +56,7 @@ DOMAIN_INTRO = {
 - **叠加与筛选**：`vec.intersect`、`vec.buffer`、`vec.clip`、`vec.filter_by_*`
 - **几何后处理**：`vec.dissolve`、`vec.simplify`、`vec.centroid`、`vec.convex_hull`、`vec.max_polygon`
 - **路网**：`vec.road_centerline_extraction` → `vec.build_graph` → `vec.graph_shortest_path`，
-  外加 `vec.repair_min_edges`（最少抢通路段）
+  外加 `vec.repair_min_edges`（给定起终点的抢通清单）
 
 预警平台里被调用最频繁的是 `vec.raster_stats`（分区统计）：把栅格按行政区/流域/灌区汇总，
 「XX 县平均降雨多少、多少亩受旱」这类问法绝大多数由它一件支撑。""",
@@ -490,8 +490,22 @@ NOTES = {
         "related": ["vec.road_centerline_extraction", "vec.graph_shortest_path"],
     },
     "vec.repair_min_edges": {
-        "tip": "「最少抢通哪几段」——溃堤、断路场景下比最短路更贴近指挥决策。",
-        "related": ["vec.build_graph"],
+        "boundary": "它回答的是**一条路径**的抢通清单：给起终点，跑一遍带罚分的最短路，把这条路上 "
+                    "`damaged` 的边列出来。**不是**「用最少的边把整个路网连通」——全局最小连通修复是"
+                    "另一个问题（近似解是指定生成树/斯坦纳树），本工具没有做。",
+        "pitfall": "起终点省略时会自动取「最大连通分量里编号最小的点」和「距它最远的点」，这时结果"
+                   "只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，得先移除受损边再看"
+                   "连通分量，那是另一件事。",
+        "tip": "溃堤、断路场景下把起终点设成「指挥部 → 受灾点」，返回的 `repair_edges` 就是要抢通的路段清单。",
+        "related": ["vec.build_graph", "vec.graph_shortest_path", "vec.connected_components"],
+    },
+    "vec.connected_components": {
+        "boundary": "**只对栅格输入真的数连通块**（8 连通标号）。矢量输入时直接返回要素条数 `len(gdf)`，"
+                    "不是连通分量——200 个互相挨着的碎片会报成 200 个。",
+        "pitfall": "矢量的「连通」在拓扑上有歧义（共享边算不算连通、点接触算不算），所以实现干脆没做。"
+                   "真需要时把矢量栅格化后再调，或先在 GIS 里做 dissolve。",
+        "tip": "数「几片独立积水」这类问题，喂栅格掩膜最可靠；喂 GeoJSON 得到的是图斑个数。",
+        "related": ["vec.build_graph", "ras.vectorize", "mask.compose_multiclass"],
     },
     "tool.loop": {
         "tip": "把一条链变成批处理。实测：IF 模式把每轮平均工具步数从 6.9–9.5 降到 4.6，但分数没变——瓶颈在参数绑定，而 `bind` 正是它的解法。",
@@ -590,7 +604,8 @@ PLAIN = {
     "vec.filter_by_area": "把太小的碎块删掉。模型输出常有零星噪点，几百平方米以下的一律当噪声清掉。",
     "vec.dissolve": "把挨在一起的碎块合并成整片。淹没区原本是几十个小斑块，合并后才是「一片洪区」。",
     "vec.point_in_polygon": "判断一个点是不是落在某个范围里。村子在不在淹没区、站点在不在风险区，一问就知道。",
-    "vec.connected_components": "数一数范围图里有多少个互不相连的块。有几片独立积水、几处独立损毁，靠它数。",
+    "vec.connected_components": "数一数范围图里有多少个互不相连的块。有几片独立积水、几处独立损毁，靠它数——"
+                             "只对栅格掩膜可靠，矢量输入返回的是图斑个数。",
     "vec.max_polygon": "从一堆图斑里挑出最大的那几块，用来定位主灾区。",
     "vec.centroid": "算每个图斑的中心点，用来标注「灾情中心在哪」。",
     "vec.pixel_to_world": "把图上的行列号换算成经纬度，方便上报和在地图上定位。",
@@ -606,7 +621,8 @@ PLAIN = {
     "vec.clip": "用一块多边形去裁矢量数据，只保留范围内的部分。",
     "vec.convex_hull": "把一堆点或面用最小的凸多边形包起来，快速得到「大致影响范围」。",
     "vec.simplify": "在形状不失真的前提下减少顶点数，让数据变小、加载更快。",
-    "vec.repair_min_edges": "算「最少修哪几段路，就能让所有孤立的点重新连上」，用于断路后的抢通排序。",
+    "vec.repair_min_edges": "算「从 A 到 B 这条路上，哪几段被阻断、需要抢通」。给起终点跑一遍最短路，"
+                          "把路上标记为损毁的边列出来——它只管这一条路，不是全局最小抢通方案。",
 
     # —— 计算与决策
     "calc.volume": "面积乘以深度得到体积。多少水、多少土方，一句话算出来。",

@@ -7858,10 +7858,14 @@
         "desc": "Number of polygons/components"
       }
     ],
-    "boundary": "",
-    "pitfall": "",
-    "tip": "",
-    "related": []
+    "boundary": "**只对栅格输入真的数连通块**（8 连通标号）。矢量输入时直接返回要素条数 `len(gdf)`，不是连通分量——200 个互相挨着的碎片会报成 200 个。",
+    "pitfall": "矢量的「连通」在拓扑上有歧义（共享边算不算连通、点接触算不算），所以实现干脆没做。真需要时把矢量栅格化后再调，或先在 GIS 里做 dissolve。",
+    "tip": "数「几片独立积水」这类问题，喂栅格掩膜最可靠；喂 GeoJSON 得到的是图斑个数。",
+    "related": [
+      "vec.build_graph",
+      "ras.vectorize",
+      "mask.compose_multiclass"
+    ]
   },
   {
     "name": "vec.convex_hull",
@@ -9220,11 +9224,11 @@
     "origin": "upstream",
     "relevance": "★★",
     "transfer": "A",
-    "usage": "断路情况下最小抢通方案",
+    "usage": "单条路径的抢通清单（非全局最小连通修复）",
     "dep": "networkx",
     "domain": "vector",
     "has_try": true,
-    "desc_cn": "断路情况下最小抢通方案",
+    "desc_cn": "单条路径的抢通清单（非全局最小连通修复）",
     "desc_raw": "Given a road graph with some edges marked as damaged/blocked, find the minimum set of edges that must be repaired so that a shortest path between source and target nodes becomes possible. The solution minimises the number of repairs first and breaks ties by total path length. The graph may be provided as a NetworkX .graphml file (output of vec.build_graph) or as a JSON file with {\"nodes\": [...], \"edges\": [...]}. If source/target are not given or do not exist in the graph, the function automatically selects two nodes from the largest connected component: a node near the centroid of the componen",
     "params_doc": [
       {
@@ -9288,11 +9292,13 @@
         "desc": "Whether source/target were auto-selected"
       }
     ],
-    "boundary": "",
-    "pitfall": "",
-    "tip": "「最少抢通哪几段」——溃堤、断路场景下比最短路更贴近指挥决策。",
+    "boundary": "它回答的是**一条路径**的抢通清单：给起终点，跑一遍带罚分的最短路，把这条路上 `damaged` 的边列出来。**不是**「用最少的边把整个路网连通」——全局最小连通修复是另一个问题（近似解是指定生成树/斯坦纳树），本工具没有做。",
+    "pitfall": "起终点省略时会自动取「最大连通分量里编号最小的点」和「距它最远的点」，这时结果只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，得先移除受损边再看连通分量，那是另一件事。",
+    "tip": "溃堤、断路场景下把起终点设成「指挥部 → 受灾点」，返回的 `repair_edges` 就是要抢通的路段清单。",
     "related": [
-      "vec.build_graph"
+      "vec.build_graph",
+      "vec.graph_shortest_path",
+      "vec.connected_components"
     ]
   },
   {
