@@ -4,7 +4,7 @@
     "func": "seg_bridge",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 591,
+    "lineno": 598,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -58,7 +58,7 @@
     "func": "seg_building_damage",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 256,
+    "lineno": 263,
     "loc": 14,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -131,7 +131,7 @@
     "func": "seg_building_damage_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 810,
+    "lineno": 888,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -185,7 +185,7 @@
     "func": "seg_building_damage_opt_sar",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 290,
+    "lineno": 297,
     "loc": 14,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -257,7 +257,7 @@
     "func": "seg_building_destroyed_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 826,
+    "lineno": 904,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -311,7 +311,7 @@
     "func": "seg_building_intact_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 794,
+    "lineno": 872,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -365,7 +365,7 @@
     "func": "seg_building_lowres",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 731,
+    "lineno": 809,
     "loc": 39,
     "signature": "image_path: str",
     "params": [
@@ -419,7 +419,7 @@
     "func": "seg_harbor",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 606,
+    "lineno": 613,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -473,7 +473,7 @@
     "func": "seg_reconstruction_building",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 354,
+    "lineno": 361,
     "loc": 16,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -542,7 +542,7 @@
     "func": "seg_road_damage",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 483,
+    "lineno": 490,
     "loc": 13,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -614,7 +614,7 @@
     "func": "seg_road_debris_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 873,
+    "lineno": 951,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -668,7 +668,7 @@
     "func": "seg_road_intact_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 857,
+    "lineno": 935,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -722,7 +722,7 @@
     "func": "seg_storage_tank",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 576,
+    "lineno": 583,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -776,7 +776,7 @@
     "func": "seg_vehicle_trapped_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 936,
+    "lineno": 1014,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -3269,11 +3269,70 @@
     ]
   },
   {
+    "name": "seg.helicopter",
+    "func": "seg_helicopter",
+    "module": "perception",
+    "source": "src/dora/tools/perception.py",
+    "lineno": 672,
+    "loc": 2,
+    "signature": "post_image_path: str",
+    "params": [
+      {
+        "name": "post_image_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      }
+    ],
+    "docstring": "Segment helicopters from post-disaster optical satellite image.\nSpatial resolution: 0.5m-1.0m.\n\nParameters:\n- post_image_path (str): Path to post-disaster image\n\nReturns:\n- mask_path (str): Path to binary helicopter mask (255 = helicopter)\n- classes (dict): {10: helicopter}",
+    "artifacts": [],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "○",
+    "transfer": "D（业务无关）",
+    "usage": "直升机目标提取，起降点与空中力量核对",
+    "dep": "模型 DPT-isaid",
+    "domain": "other",
+    "has_try": false,
+    "desc_cn": "直升机目标提取，起降点与空中力量核对",
+    "desc_raw": "Segment helicopters from post-disaster optical satellite image. Spatial resolution: 0.5m-1.0m.",
+    "params_doc": [
+      {
+        "name": "post_image_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "灾后影像路径"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "mask_path",
+        "type": "str",
+        "desc": "Path to binary helicopter mask (255 = helicopter)"
+      },
+      {
+        "name": "classes",
+        "type": "dict",
+        "desc": "{10: helicopter}"
+      }
+    ],
+    "boundary": "iSAID 16 类里的第 10 类，0.5–1 m 正射影像。**本地没有含直升机的影像，未做正样本验证**——只能查到「链路通、无目标时输出 0 像元」。用法限定为筛候选、由人工确认，不要直接报数。",
+    "pitfall": "",
+    "tip": "与 `seg.plane`、`seg.ship` 共用同一份 iSAID 权重；三者一起跑不会额外占显存。小目标统计建议把掩膜转点（`vec.centroid`）再计数，避免一块目标被算成多个图斑。",
+    "related": [
+      "seg.plane",
+      "seg.ship",
+      "vec.centroid",
+      "poi.to_vector"
+    ]
+  },
+  {
     "name": "seg.lava",
     "func": "seg_lava",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 322,
+    "lineno": 329,
     "loc": 13,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -3342,7 +3401,7 @@
     "func": "seg_plane",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 650,
+    "lineno": 657,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3391,7 +3450,7 @@
     "func": "seg_playground",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 543,
+    "lineno": 550,
     "loc": 5,
     "signature": "post_image_path: str",
     "params": [
@@ -3445,7 +3504,7 @@
     "func": "seg_pool_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 842,
+    "lineno": 920,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3499,7 +3558,7 @@
     "func": "seg_roundabout",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 621,
+    "lineno": 628,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3553,7 +3612,7 @@
     "func": "seg_ship",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 636,
+    "lineno": 643,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3607,7 +3666,7 @@
     "func": "seg_swimming_pool",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 561,
+    "lineno": 568,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3661,7 +3720,7 @@
     "func": "seg_tree_fallen_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 889,
+    "lineno": 967,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [
@@ -3715,7 +3774,7 @@
     "func": "seg_tree_standing_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 904,
+    "lineno": 982,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -3769,7 +3828,7 @@
     "func": "seg_vehicle",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 525,
+    "lineno": 532,
     "loc": 4,
     "signature": "post_image_path: str",
     "params": [
@@ -3823,7 +3882,7 @@
     "func": "seg_vehicle_free_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 920,
+    "lineno": 998,
     "loc": 3,
     "signature": "post_image_path: str",
     "params": [
@@ -7354,11 +7413,100 @@
     ]
   },
   {
+    "name": "seg.landcover",
+    "func": "seg_landcover",
+    "module": "perception",
+    "source": "src/dora/tools/perception.py",
+    "lineno": 734,
+    "loc": 30,
+    "signature": "image_path: str, focus_classes: str=''",
+    "params": [
+      {
+        "name": "image_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "focus_classes",
+        "type": "str",
+        "required": false,
+        "default": "''"
+      }
+    ],
+    "docstring": "Description:\nClassify every pixel of a single-temporal optical satellite image into a land-cover class.\nThis opens the full 8-channel land-cover head; seg.vegetation is only a two-class filter on it.\nSpatial resolution: 0.3m-1.0m.\n\nParameters:\n- image_path (str): Path to single-temporal optical image (3-band RGB, 8-bit)\n- focus_classes (str): Optional class ids to additionally write as one binary mask, e.g. \"1,2\"\n\nReturns:\n- mask_path (str): Path to the class map (0-7, uint8; GeoTIFF when the input carries a CRS)\n- classes (dict): Mapping of class ids to names\n  * 0: background (other/impervious surface, shadow; the model's catch-all)\n  * 1: building\n  * 2: road\n  * 3: water\n  * 4: barren\n  * 5: forest\n  * 6: agriculture\n- class_share (dict): Share of all pixels per class, in percent\n- dominant_class (str): Name of the class covering the most pixels\n- focus_mask_path (str): Binary mask (255) of `focus_classes`; present only when requested",
+    "artifacts": [
+      "mask_path"
+    ],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "★★★",
+    "transfer": "B（≥3 m 退化）",
+    "usage": "七类地表覆盖一次出全（背景/建筑/道路/水/裸地/林地/农田），承灾体底图与地类面积",
+    "dep": "模型 DPT-landcover",
+    "domain": "terrain",
+    "has_try": true,
+    "desc_cn": "七类地表覆盖一次出全（背景/建筑/道路/水/裸地/林地/农田），承灾体底图与地类面积",
+    "desc_raw": "Classify every pixel of a single-temporal optical satellite image into a land-cover class. This opens the full 8-channel land-cover head; seg.vegetation is only a two-class filter on it. Spatial resolution: 0.3m-1.0m.",
+    "params_doc": [
+      {
+        "name": "image_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "输入栅格路径（GeoTIFF / PNG；PNG 无地理参考）"
+      },
+      {
+        "name": "focus_classes",
+        "type": "str",
+        "required": false,
+        "default": "''",
+        "desc": "额外输出一张二值掩膜的类别 id，逗号分隔，如 `1,2`（建筑+道路）；留空则只出类别图"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "mask_path",
+        "type": "str",
+        "desc": "Path to the class map (0-7, uint8; GeoTIFF when the input carries a CRS)"
+      },
+      {
+        "name": "classes",
+        "type": "dict",
+        "desc": "Mapping of class ids to names"
+      },
+      {
+        "name": "class_share",
+        "type": "dict",
+        "desc": "Share of all pixels per class, in percent"
+      },
+      {
+        "name": "dominant_class",
+        "type": "str",
+        "desc": "Name of the class covering the most pixels"
+      },
+      {
+        "name": "focus_mask_path",
+        "type": "str",
+        "desc": "Binary mask (255) of `focus_classes`; present only when requested"
+      }
+    ],
+    "boundary": "训练于 0.3–0.5 m 亚米级正射影像。**3.5 m 的 PlanetScope 上几乎只输出三类**（实测 766×777 像元：背景 74.3%、建筑 20.5%、道路 5.1%，水/裸地/林地/农田全为 0）——分辨率不够时不要拿它做地类面积统计。0.3 m 航拍同样会偏：路面整幅归进 background、道路类实测低于 0.01%，因为视角与训练域不同。",
+    "pitfall": "第 0 类 background 是**兜底类**，既装硬化地面也装阴影与废墟，实测占 40–74%，**不能当「未分类」丢掉**。另两层不可信：① 林地与农田几乎不分——农田为主的影像里 forest 占 93.8%、agriculture 为 0；② 水体只在亚米级上被认出（0.8 m 灾后影像 3.5%），3.5 m 上恒为 0，所以它**不能替代 seg.flood 做水体基线**。",
+    "tip": "要二值掩膜时直接给 `focus_classes`（如 `1,2` 取建筑+道路），比先出类别图再用 `ras.threshold` 少一步；`class_share` 已按全图像元算好百分比，可直接进表。做承灾体底图前先在一小块上核对类别落点。",
+    "related": [
+      "seg.vegetation",
+      "ras.area",
+      "vec.raster_stats",
+      "vis.overlay_mask"
+    ]
+  },
+  {
     "name": "seg.landslide_bitemporal",
     "func": "seg_landslide_bitemporal",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 418,
+    "lineno": 425,
     "loc": 15,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -7430,7 +7578,7 @@
     "func": "seg_landslide_ms",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 388,
+    "lineno": 395,
     "loc": 13,
     "signature": "post_image_path: str",
     "params": [
@@ -7490,7 +7638,7 @@
     "func": "seg_vegetation",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 700,
+    "lineno": 778,
     "loc": 18,
     "signature": "image_path: str",
     "params": [
@@ -9563,7 +9711,7 @@
     "func": "seg_flood",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 667,
+    "lineno": 689,
     "loc": 19,
     "signature": "pre_image_path: str, post_image_path: str",
     "params": [
@@ -9631,7 +9779,7 @@
     "func": "seg_reservoir",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 451,
+    "lineno": 458,
     "loc": 13,
     "signature": "post_image_path: str",
     "params": [
@@ -9691,7 +9839,7 @@
     "func": "seg_water_aerial",
     "module": "perception",
     "source": "src/dora/tools/perception.py",
-    "lineno": 952,
+    "lineno": 1030,
     "loc": 2,
     "signature": "post_image_path: str",
     "params": [

@@ -1,12 +1,12 @@
 # `seg.lava`
 
-> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（108 件与上游一致）。
+> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（上游 108 件逐一对得上）。
 
 > 火山专用
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:322`（13 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:329`（13 行） |
 | 相关性 | ○ |
 | 可迁移性 | D（业务无关） |
 | 依赖 | 模型 BitemporalDPT 6ch |

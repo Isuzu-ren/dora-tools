@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:667`（19 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:689`（19 行） |
 | 相关性 | ★★★ |
 | 可迁移性 | C（跨分辨率失效） |
 | 依赖 | 模型 DPT（water）×2 |

@@ -52,6 +52,12 @@ EXTRA_META = {
     "ras.index": {"relevance": "★★★", "transfer": "A",
                   "usage": "任意两波段的归一化差值指数（NDVI/NDWI/NDMI/NBR），干旱监测的基础算子",
                   "dep": "numpy / rasterio"},
+    "seg.landcover": {"relevance": "★★★", "transfer": "B（≥3 m 退化）",
+                      "usage": "七类地表覆盖一次出全（背景/建筑/道路/水/裸地/林地/农田），承灾体底图与地类面积",
+                      "dep": "模型 DPT-landcover"},
+    "seg.helicopter": {"relevance": "○", "transfer": "D（业务无关）",
+                       "usage": "直升机目标提取，起降点与空中力量核对",
+                       "dep": "模型 DPT-isaid"},
 }
 
 # 功能域（主域唯一）。键为 MCP 工具名，值为域名 key。
@@ -83,12 +89,12 @@ assign("asset",
        "seg.building_lowres", "seg.vehicle_trapped_aerial", "seg.road_debris_aerial",
        "seg.building_intact_aerial", "seg.building_damage_aerial",
        "seg.building_destroyed_aerial", "seg.road_intact_aerial")
-assign("terrain", "seg.landslide_ms", "seg.landslide_bitemporal", "seg.vegetation",
+assign("terrain", "seg.landslide_ms", "seg.landslide_bitemporal", "seg.vegetation", "seg.landcover",
        "ras.slope", "ras.hillshade", "ras.terrain", "ras.flow", "ras.contour",
        "ras.catchment", "ras.geomorphons", "ras.river_network", "ras.hand",
        "ras.wetness")
 assign("other",
-       "seg.lava", "seg.plane", "seg.ship", "seg.vehicle", "seg.pool_aerial",
+       "seg.lava", "seg.plane", "seg.ship", "seg.helicopter", "seg.vehicle", "seg.pool_aerial",
        "seg.swimming_pool", "seg.playground", "seg.roundabout",
        "seg.tree_fallen_aerial", "seg.tree_standing_aerial", "seg.vehicle_free_aerial")
 
@@ -191,7 +197,7 @@ def main() -> int:
     app = parse_appendix()
     for t in tools:
         meta = app.get(t["name"], {})
-        t["origin"] = "extension" if t["module"] in EXTENSION_MODULES else "upstream"
+        t["origin"] = "extension" if (t["module"] in EXTENSION_MODULES or t["name"] in EXTRA_META) else "upstream"
         if t["origin"] == "extension":
             meta = {**EXTRA_META.get(t["name"], {}), **meta}
         t["relevance"] = meta.get("relevance")

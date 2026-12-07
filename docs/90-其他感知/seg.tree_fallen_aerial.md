@@ -1,12 +1,12 @@
 # `seg.tree_fallen_aerial`
 
-> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（108 件与上游一致）。
+> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（上游 108 件逐一对得上）。
 
 > 台风/洪涝伴生，河道行洪障碍
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:889`（2 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:967`（2 行） |
 | 相关性 | ★ |
 | 可迁移性 | C（0.03 m 航拍） |
 | 依赖 | 模型 DPT-aerial |

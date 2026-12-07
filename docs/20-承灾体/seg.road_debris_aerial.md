@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:873`（3 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:951`（3 行） |
 | 相关性 | ★★ |
 | 可迁移性 | C（0.03 m 航拍） |
 | 依赖 | 模型 DPT-aerial |

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:418`（15 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:425`（15 行） |
 | 相关性 | ★★★ |
 | 可迁移性 | B（未实测） |
 | 依赖 | 模型 SwinUperNet 6ch |

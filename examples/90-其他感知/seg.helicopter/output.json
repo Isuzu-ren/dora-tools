@@ -1,0 +1,8 @@
+{
+  "mask_path": "<temp_dir>/seg_helicopter_mask_df7a47.png",
+  "mask_value": 255,
+  "_meta": {
+    "forward_ms": 17425.06
+  },
+  "tool": "seg.helicopter"
+}

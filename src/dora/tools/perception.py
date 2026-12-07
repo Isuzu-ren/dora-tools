@@ -233,6 +233,13 @@ def _water_mask(image: str, out_filename: str) -> Dict[str, Any]:
     return _attach_tool_meta({"mask_path": str(full_path), "mask_value": 255}, forward_ms)
 
 
+# The land-cover head has 8 output channels; ids 0-6 are the seven LoveDA classes the
+# checkpoint was trained on (5 forest / 6 agriculture agree with what ``seg.vegetation``
+# filters on). Id 7 is never predicted — checked on 0.3 m, 0.8 m and 3.5 m test scenes.
+_LANDCOVER_CLASSES = OrderedDict([(0, "background"), (1, "building"), (2, "road"), (3, "water"),
+                                  (4, "barren"), (5, "forest"), (6, "agriculture")])
+
+
 # ============== Segmentation Tools ==============
 
 @mcp.tool(name="seg.building_damage", description='''
@@ -651,6 +658,21 @@ def seg_plane(post_image_path: str) -> str:
     return _isaid_tool("seg.plane", post_image_path, {14}, "seg_plane_mask.png", {14: "plane"})
 
 
+@mcp.tool(name="seg.helicopter", description='''
+Segment helicopters from post-disaster optical satellite image.
+Spatial resolution: 0.5m-1.0m.
+
+Parameters:
+- post_image_path (str): Path to post-disaster image
+
+Returns:
+- mask_path (str): Path to binary helicopter mask (255 = helicopter)
+- classes (dict): {10: helicopter}
+''')
+def seg_helicopter(post_image_path: str) -> str:
+    return _isaid_tool("seg.helicopter", post_image_path, {10}, "seg_helicopter_mask.png", {10: "helicopter"})
+
+
 @mcp.tool(name="seg.flood", description='''
 Description:
 Segment flood areas from pre/post disaster optical satellite images.
@@ -683,6 +705,62 @@ def seg_flood(pre_image_path: str, post_image_path: str) -> str:
         return json.dumps(result, ensure_ascii=False)
     except Exception as e:
         return json.dumps(_stub_result("seg.flood", error=str(e), pre_image=pre_image_path, post_image=post_image_path))
+
+
+@mcp.tool(name="seg.landcover", description='''
+Description:
+Classify every pixel of a single-temporal optical satellite image into a land-cover class.
+This opens the full 8-channel land-cover head; seg.vegetation is only a two-class filter on it.
+Spatial resolution: 0.3m-1.0m.
+
+Parameters:
+- image_path (str): Path to single-temporal optical image (3-band RGB, 8-bit)
+- focus_classes (str): Optional class ids to additionally write as one binary mask, e.g. "1,2"
+
+Returns:
+- mask_path (str): Path to the class map (0-7, uint8; GeoTIFF when the input carries a CRS)
+- classes (dict): Mapping of class ids to names
+  * 0: background (other/impervious surface, shadow; the model's catch-all)
+  * 1: building
+  * 2: road
+  * 3: water
+  * 4: barren
+  * 5: forest
+  * 6: agriculture
+- class_share (dict): Share of all pixels per class, in percent
+- dominant_class (str): Name of the class covering the most pixels
+- focus_mask_path (str): Binary mask (255) of `focus_classes`; present only when requested
+''')
+def seg_landcover(image_path: str, focus_classes: str = "") -> str:
+    try:
+        out, forward_ms = single_temporal_model_sliding_infer(_get_model("landcover"), image_path)
+        labels = out.astype(np.uint8)
+        full_path = TEMP_DIR / _unique_name("seg_landcover_map", image_path)
+        full_path = _save_mask(labels, full_path, reference_raster=image_path)
+        total = float(labels.size)
+        share = {name: round(100.0 * float((labels == cid).sum()) / total, 2)
+                 for cid, name in _LANDCOVER_CLASSES.items()}
+        result = {
+            "tool": "seg.landcover",
+            "mask_path": str(full_path),
+            "classes": dict(_LANDCOVER_CLASSES),
+            "class_share": share,
+            "dominant_class": max(share, key=share.get),
+            "note": "Class ids follow the seven LoveDA classes; id 7 of the 8-channel head is never predicted.",
+        }
+        focus = sorted({int(t) for t in re.split(r"[,\s]+", focus_classes.strip()) if t}) if focus_classes else []
+        if focus:
+            unknown = [c for c in focus if c not in _LANDCOVER_CLASSES]
+            if unknown:
+                raise ValueError(f"Unknown class ids {unknown}; expected a subset of 0-6.")
+            mask = np.isin(labels, focus).astype(np.uint8) * 255
+            focus_path = TEMP_DIR / _unique_name("seg_landcover_focus", image_path, str(focus))
+            result["focus_mask_path"] = str(_save_mask(mask, focus_path, reference_raster=image_path))
+            result["focus_classes"] = {c: _LANDCOVER_CLASSES[c] for c in focus}
+            result["focus_share"] = round(100.0 * float((mask > 0).sum()) / total, 2)
+        return json.dumps(_attach_tool_meta(result, forward_ms), ensure_ascii=False)
+    except Exception as e:
+        return json.dumps(_stub_result("seg.landcover", error=str(e), image=image_path))
 
 
 @mcp.tool(name="seg.vegetation", description='''

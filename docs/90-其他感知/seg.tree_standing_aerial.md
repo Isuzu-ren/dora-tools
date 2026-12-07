@@ -1,12 +1,12 @@
 # `seg.tree_standing_aerial`
 
-> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（108 件与上游一致）。
+> **与本项目无关**：本件不在水旱预警链路上，保留仅为台账完整（上游 108 件逐一对得上）。
 
 > 对照类别
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:904`（3 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:982`（3 行） |
 | 相关性 | ○ |
 | 可迁移性 | D（业务无关） |
 | 依赖 | 模型 DPT-aerial |

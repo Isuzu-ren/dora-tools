@@ -1,0 +1,14 @@
+{
+  "tool": "seg.landcover",
+  "inputs": [
+    "xbd guatemala_volcano_00000004 灾后影像（0.8 m，1024²，RGB）"
+  ],
+  "figures": {
+    "in": "in.webp",
+    "out": "out.webp"
+  },
+  "caption": "影像｜类别图（背景留黑）｜叠加",
+  "note": "本景各类占比：background 40.23%、building 2.11%、water 2.05%、barren 41.5%、forest 14.1%。背景类不着色，中间图留黑的地方就是 background——它既装硬化地面也装阴影，通常占四成以上，不能当成「没分出来」。",
+  "status": "real",
+  "wall_time_s": 21.16
+}

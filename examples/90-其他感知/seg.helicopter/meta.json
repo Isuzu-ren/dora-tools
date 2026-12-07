@@ -1,0 +1,14 @@
+{
+  "tool": "seg.helicopter",
+  "inputs": [
+    "xbd guatemala_volcano_00000004 灾后影像（0.8 m，1024²，RGB）"
+  ],
+  "figures": {
+    "in": "in.webp",
+    "out": "out.webp"
+  },
+  "caption": "影像｜直升机掩膜｜叠加（本景无直升机，掩膜为空）",
+  "note": "本景命中 0 像元。本地没有含直升机的影像，**未做正样本验证**——这条只证明链路通、无目标时输出空掩膜，不证明类别 id 落在直升机上。",
+  "status": "real",
+  "wall_time_s": 21.47
+}

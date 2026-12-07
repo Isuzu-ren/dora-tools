@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:290`（14 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:297`（14 行） |
 | 相关性 | ★★★ |
 | 可迁移性 | B（需 SAR 预处理） |
 | 依赖 | 模型 BitemporalDPT 6ch |

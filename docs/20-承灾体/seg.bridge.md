@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:591`（2 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:598`（2 行） |
 | 相关性 | ★★ |
 | 可迁移性 | B（0.5–1 m） |
 | 依赖 | 模型 DPT-isaid |

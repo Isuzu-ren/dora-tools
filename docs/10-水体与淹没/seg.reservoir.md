@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| 模块 | `perception` · `src/dora/tools/perception.py:451`（13 行） |
+| 模块 | `perception` · `src/dora/tools/perception.py:458`（13 行） |
 | 相关性 | ★★★ |
 | 可迁移性 | C（14 波段归一化） |
 | 依赖 | 模型 WeTr 14ch |

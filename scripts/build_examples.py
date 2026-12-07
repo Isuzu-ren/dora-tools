@@ -107,6 +107,9 @@ DAMAGE = {1: (60, 200, 90), 2: (255, 190, 40), 3: (220, 40, 40)}
 LANDSLIDE = {255: (255, 120, 0), 1: (255, 120, 0)}
 WATER = {1: (60, 160, 255), 255: (60, 160, 255)}
 VEG = {1: (80, 200, 80), 5: (60, 180, 60), 6: (30, 140, 30), 255: (60, 180, 60)}
+# 0=背景按惯例不着色（留黑），避免整幅被灰盖住看不出其余类别
+LANDCOVER = {1: (215, 60, 55), 2: (245, 205, 70), 3: (60, 130, 225),
+             4: (185, 145, 95), 5: (35, 125, 65), 6: (150, 205, 110)}
 
 
 def colorize(mask: np.ndarray, colors: dict[int, tuple[int, int, int]]) -> np.ndarray:
@@ -1475,6 +1478,37 @@ def ex_vegetation(F):
                 inputs=["xbd 灾后影像（3 波段，0–255）"],
                 caption="影像｜植被掩膜｜叠加（文档说输出 5/6 类，实际是 0/255）",
                 note="**文档与实现不一致**：工具返回 `classes: {5, 6}`，实际掩膜只有 0 和 255；统计请按 `>0`。")
+
+
+@example("seg.landcover")
+def ex_landcover(F):
+    args = {"image_path": str(F["rgb"])}
+    res = run_tool(E("seg.landcover"), **args)
+    labels = read_mask(res["mask_path"])
+    img = to_rgb(read_bands(F["rgb"]), (0, 1, 2), ref=50)
+    share = res["class_share"]
+    present = "、".join(f"{k} {v}%" for k, v in share.items() if v >= 0.1)
+    return dict(args=args, result=res,
+                figures={"in": img, "out": three_panel(img, labels, LANDCOVER)},
+                inputs=["xbd guatemala_volcano_00000004 灾后影像（0.8 m，1024²，RGB）"],
+                caption="影像｜类别图（背景留黑）｜叠加",
+                note=f"本景各类占比：{present}。背景类不着色，中间图留黑的地方就是 background——"
+                     "它既装硬化地面也装阴影，通常占四成以上，不能当成「没分出来」。")
+
+
+@example("seg.helicopter")
+def ex_helicopter(F):
+    args = {"post_image_path": str(F["rgb"])}
+    res = run_tool(E("seg.helicopter"), **args)
+    mask = read_mask(res["mask_path"])
+    img = to_rgb(read_bands(F["rgb"]), (0, 1, 2), ref=50)
+    hits = int((mask > 0).sum())
+    return dict(args=args, result=res,
+                figures={"in": img, "out": three_panel(img, mask, {255: (255, 60, 60)})},
+                inputs=["xbd guatemala_volcano_00000004 灾后影像（0.8 m，1024²，RGB）"],
+                caption="影像｜直升机掩膜｜叠加（本景无直升机，掩膜为空）",
+                note=f"本景命中 {hits} 像元。本地没有含直升机的影像，**未做正样本验证**——"
+                     "这条只证明链路通、无目标时输出空掩膜，不证明类别 id 落在直升机上。")
 
 
 @example("seg.reservoir")
