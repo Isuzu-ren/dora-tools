@@ -779,6 +779,30 @@ def _shade_of(path: Path) -> np.ndarray:
     return to_single(read_bands(hs_path), "gray")[..., 0]      # 灰度单通道，供叠加用
 
 
+@example("ras.depressions")
+def ex_depressions(F):
+    crop = _flow_crop(F)
+    shade = _shade_of(crop)
+    out_dir = WORK / "tmp" / "dep"
+    args = {"dem_path": str(crop), "out_dir": str(out_dir)}
+    res = run_tool(E("ras.depressions"), **args)
+    depth = read_mask(res["paths"]["fill_depth"]).astype(np.float32)
+    pos = depth[depth > 0]
+    hi = float(np.percentile(pos, 99)) if pos.size else 1.0
+    dep_rgb = _fixed_rgb(depth, "inferno", 0.0, max(hi, 0.2))
+    gray = shade if shade.dtype == np.uint8 else np.clip(shade, 0, 255).astype(np.uint8)
+    gray = np.repeat(gray[..., None], 3, axis=2)
+    st = res["stats"]
+    return dict(args=args, result=res,
+                figures={"out": side_by_side([gray, dep_rgb])},
+                inputs=["Landslide4Sense 日本 DEM 的 900×900 子区（10 m）"],
+                caption="左：山影；右：填洼深度（越亮越深，黑 = 不需要填）",
+                note=f"{st['depression_count']} 个洼地、最深 {st['max_depth_m']} m，"
+                     f"但洼地只占 {st['depression_share'] * 100:.1f}% 面积。原始地形上有 "
+                     f"{st['endorheic_share'] * 100:.0f}% 的水走不到图幅边界——不是大盆地，"
+                     "而是几百个小坑各自截住了一小片汇水；按深度过滤后只剩 "
+                     f"{st['endorheic_share_deep'] * 100:.1f}%，说明这些坑都很浅、填平即可。")
+
 @example("ras.geomorphons")
 def ex_geomorphons(F):
     crop = _flow_crop(F)

@@ -1,0 +1,4 @@
+{
+  "dem_path": "<temp_dir>/dem_flow_crop.tif",
+  "out_dir": "<temp_dir>/dep"
+}

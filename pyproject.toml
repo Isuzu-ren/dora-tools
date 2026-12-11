@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dora-tools"
 version = "1.1.0"
-description = "DORA 工具库的代码副本与中文说明（122 件 MCP 工具，按功能域组织）"
+description = "DORA 工具库的代码副本与中文说明（123 件 MCP 工具，按功能域组织）"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11,<3.13"

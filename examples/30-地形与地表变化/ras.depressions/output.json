@@ -1,0 +1,113 @@
+{
+  "tool": "ras.depressions",
+  "paths": {
+    "fill_depth": "<temp_dir>/dep/depression_fill_depth.tif",
+    "sink_id": "<temp_dir>/dep/depression_sink_id.tif"
+  },
+  "stats": {
+    "depression_count": 834,
+    "depression_cells": 4550,
+    "depression_share": 0.0056,
+    "max_depth_m": 12.001,
+    "depth_percentiles_m": {
+      "p50": 1.001,
+      "p90": 3.006,
+      "p99": 7.002
+    },
+    "volume_m3": 1105014.2,
+    "filled_cells": 45682,
+    "endorheic_share": 0.9157,
+    "endorheic_share_deep": 0.0056,
+    "local_minima_cells": 40993,
+    "flat_cells": 37959,
+    "elevation_range_m": [
+      22.0,
+      420.0
+    ],
+    "deep_threshold_m": 1.0
+  },
+  "largest_sinks": [
+    {
+      "sink_id": 1,
+      "cells": 519,
+      "area_m2": 74950.16,
+      "max_depth_m": 5.006,
+      "mean_depth_m": 2.741,
+      "volume_m3": 205463.38,
+      "spill_elevation_m": 119.008,
+      "centroid_rc": [
+        341.3,
+        867.6
+      ],
+      "bbox_rc": [
+        315,
+        843,
+        365,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "sink_id": 2,
+      "cells": 430,
+      "area_m2": 62097.43,
+      "max_depth_m": 7.003,
+      "mean_depth_m": 2.623,
+      "volume_m3": 162896.4,
+      "spill_elevation_m": 35.004,
+      "centroid_rc": [
+        643.5,
+        228.0
+      ],
+      "bbox_rc": [
+        629,
+        210,
+        664,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "sink_id": 3,
+      "cells": 190,
+      "area_m2": 27438.4,
+      "max_depth_m": 2.01,
+      "mean_depth_m": 1.278,
+      "volume_m3": 35059.85,
+      "spill_elevation_m": 29.01,
+      "centroid_rc": [
+        704.0,
+        115.4
+      ],
+      "bbox_rc": [
+        697,
+        108,
+        712,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    "…（共 10 条，此处省略）"
+  ],
+  "whole_tile_sink": false,
+  "applicability": {
+    "level": "caution",
+    "reasons": [
+      "最深洼地 12.0 m：填洼会在这一片造出平地，HAND 与河网需抽查"
+    ],
+    "advice": "可填洼，但 HAND 与河网在深洼地附近要抽查；必要时用 `min_area_km2` 过滤假河道。",
+    "affected_tools": [
+      "ras.flow",
+      "ras.hand",
+      "ras.catchment",
+      "…（共 4 条，此处省略）"
+    ]
+  },
+  "warnings": [],
+  "cell_size_m": {
+    "x": 12.017180807112608,
+    "y": 12.017180807112608,
+    "note": null
+  },
+  "shape": [
+    900,
+    900
+  ]
+}

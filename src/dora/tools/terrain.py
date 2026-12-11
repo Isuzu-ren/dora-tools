@@ -642,6 +642,226 @@ def ras_flow(dem_path: str, fill: bool = True, epsilon: float = 1e-4,
         return _error("ras.flow", e, dem_path=dem_path, river_threshold=river_threshold)
 
 
+@mcp.tool(name="ras.depressions", description='''
+Description:
+Diagnose closed depressions and endorheic ground before any hydrological routing.
+Filling is what ras.flow / ras.hand / ras.catchment do silently; this tool reports how much
+terrain that filling invents, where the deepest sinks are, and whether the scene should be
+filled at all.
+
+Fill depth is `priority-flood filled DEM - original DEM`. A depression is a connected run of
+cells deeper than `min_depth`. The endorheic share is measured on the **original** DEM: the
+share of cells whose D8 flow path never reaches the scene border, i.e. whose water cannot
+leave the tile by surface runoff. That is the honest number for "is this a basin?" — the
+filled flow field always drains somewhere by construction.
+
+Parameters:
+- dem_path (str): Path to a single-band DEM (GeoTIFF); elevation in metres
+- min_depth (float): Depth in metres a cell must exceed to count as depressed (default 0.1)
+- min_area_cells (int): Ignore depressions smaller than this many cells (default 1)
+- deep_threshold (float): Depth in metres above which a sink is called deep (default 1.0)
+- epsilon (float): Priority-flood gradient in metres per cell (default 1e-4)
+- out_dir (str): Directory for the outputs; defaults to the session temp directory
+
+Returns:
+- paths (dict): Fill-depth raster and sink-id raster (0 = not a depression)
+- stats (dict): Depression count and area share, depth percentiles, storage volume, endorheic shares, local minima
+- largest_sinks (list): Ten largest depressions with area, max depth, spill elevation and location
+- applicability (dict): Level ok / caution / unsuitable, the reasons, and what to do instead
+- warnings (list): Human-readable red flags
+- cell_size_m (dict): Cell size used (degrees are converted to metres)
+''')
+def ras_depressions(dem_path: str, min_depth: float = 0.1, min_area_cells: int = 1,
+                    deep_threshold: float = 1.0, epsilon: float = 1e-4,
+                    out_dir: Optional[str] = None) -> str:
+    try:
+        if min_depth < 0:
+            raise ValueError("min_depth must be >= 0")
+        if epsilon <= 0:
+            raise ValueError("epsilon must be positive")
+        if min_area_cells < 1:
+            raise ValueError("min_area_cells must be >= 1")
+
+        dem, transform, crs, profile = _read_dem(dem_path)
+        if not np.isfinite(dem).all():
+            dem = np.where(np.isfinite(dem), dem, np.nanmean(dem))
+        xres, yres, note = (_cell_size_m(transform, crs) if transform is not None
+                            else (1.0, 1.0, "no georeferencing: cell size assumed to be 1 m"))
+        h, w = dem.shape
+        cell_area = xres * yres
+
+        filled, raised = _priority_flood(dem, epsilon)
+        depth = np.maximum(filled - dem, 0.0)
+
+        # ---- Can water leave the tile on the ORIGINAL terrain? ----
+        # Walking D8 downhill either ends at the border or in a local minimum. Plain flat ground
+        # also has no downhill neighbour, which would fake a 90 % endorheic share, so flats take
+        # the filled direction (its epsilon gradient breaks ties) while true depressions keep the
+        # raw direction and therefore still terminate at their own bottom.
+        direction_raw = _d8_direction(dem, xres, yres)
+        direction_filled = _d8_direction(filled, xres, yres)
+        on_flat = depth <= float(min_depth)
+        direction_mix = np.where(on_flat, direction_filled, direction_raw).astype(np.float32)
+        target_mix = _downstream_index(direction_mix)
+        border = np.zeros((h, w), dtype=bool)
+        border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
+        border_flat = border.ravel()
+        reaches = border_flat.copy()
+        # Ascending filled order: downstream neighbours are visited before upstream ones,
+        # which is what the one-pass label propagation below needs.
+        order = np.argsort(filled, axis=None)
+        for idx in order:
+            if border_flat[idx]:
+                continue
+            nxt = target_mix[idx]
+            if nxt >= 0:
+                reaches[idx] = reaches[nxt]
+        endorheic = (~reaches).reshape(h, w)
+
+        # ---- Label depressions (8-connected) ----
+        from skimage import measure
+
+        mask = depth > float(min_depth)
+        labels, n_raw = measure.label(mask, connectivity=2, return_num=True)
+        labels = labels.astype(np.int64)
+        flat = labels.ravel()
+        counts = np.bincount(flat, minlength=n_raw + 1)
+        keep = [i for i in range(1, n_raw + 1) if counts[i] >= int(min_area_cells)]
+        keep.sort(key=lambda i: (-counts[i], i))     # rank 1 = largest
+        remap = np.zeros(n_raw + 1, dtype=np.int64)
+        for new_id, old_id in enumerate(keep, start=1):
+            remap[old_id] = new_id
+        sink_id = remap[flat].reshape(h, w)
+        n_sink = len(keep)
+
+        # ---- Per-sink statistics ----
+        s_flat = sink_id.ravel()
+        counts = np.bincount(s_flat, minlength=n_sink + 1)
+        sum_depth = np.bincount(s_flat, weights=depth.ravel(), minlength=n_sink + 1)
+        max_depth_by = np.zeros(n_sink + 1)
+        np.maximum.at(max_depth_by, s_flat, depth.ravel())
+        spill_by = np.zeros(n_sink + 1)
+        np.maximum.at(spill_by, s_flat, filled.ravel())
+
+        from scipy import ndimage
+
+        objs = ndimage.find_objects(sink_id) if n_sink else []
+        top_ids = list(range(1, min(n_sink, 10) + 1))   # already ranked by area
+        deepest_sinks = []
+        for sid in top_ids:
+            sl = objs[sid - 1] if sid - 1 < len(objs) else None
+            if sl is None:
+                continue
+            sub = sink_id[sl] == sid
+            rr, cc = np.nonzero(sub)
+            r0, c0 = sl[0].start, sl[1].start
+            deepest_sinks.append({
+                "sink_id": int(sid),
+                "cells": int(counts[sid]),
+                "area_m2": round(float(counts[sid]) * cell_area, 2),
+                "max_depth_m": round(float(max_depth_by[sid]), 3),
+                "mean_depth_m": round(float(sum_depth[sid] / max(counts[sid], 1)), 3),
+                "volume_m3": round(float(sum_depth[sid]) * cell_area, 2),
+                "spill_elevation_m": round(float(spill_by[sid]), 3),
+                "centroid_rc": [round(float(r0 + rr.mean()), 1), round(float(c0 + cc.mean()), 1)],
+                "bbox_rc": [int(r0), int(c0), int(sl[0].stop - 1), int(sl[1].stop - 1)],
+            })
+
+        dep_cells = int(mask.sum())
+        dep_share = float(dep_cells / dem.size)
+        dmax = float(depth.max()) if depth.size else 0.0
+        vals = depth[mask]
+        pct = ({"p50": 0.0, "p90": 0.0, "p99": 0.0} if vals.size == 0 else
+               {"p50": round(float(np.percentile(vals, 50)), 3),
+                "p90": round(float(np.percentile(vals, 90)), 3),
+                "p99": round(float(np.percentile(vals, 99)), 3)})
+        endorheic_share = float(endorheic.mean())
+        deep = depth >= float(deep_threshold)
+        endorheic_deep = float((endorheic & deep).mean())
+        local_minima = int((direction_raw == 0).sum())
+        flat_cells = int(((direction_raw == 0) & on_flat).sum())
+
+        # ---- Verdict ----
+        warnings: List[str] = []
+        reasons: List[str] = []
+        level = "ok"
+        if dmax >= 10.0 and dep_share >= 0.05:
+            level = "unsuitable"
+            reasons.append(f"深洼地成片：最深 {dmax:.1f} m、占 {dep_share * 100:.1f}% 面积，"
+                           "填到溢出点等于把真实封闭盆地改成平地")
+        if endorheic_deep >= 0.20:
+            level = "unsuitable"
+            reasons.append(f"深内流区占 {endorheic_deep * 100:.1f}%：D8 会把这些水排到假出口")
+        elif level == "ok" and (dmax >= 3.0 or endorheic_deep >= 0.05 or dep_share >= 0.10):
+            level = "caution"
+            if dmax >= 3.0:
+                reasons.append(f"最深洼地 {dmax:.1f} m：填洼会在这一片造出平地，HAND 与河网需抽查")
+            if endorheic_deep >= 0.05:
+                reasons.append(f"深内流区占 {endorheic_deep * 100:.1f}%：这些地方的水本来就不出图幅")
+            if dep_share >= 0.10:
+                reasons.append(f"洼地面积占 {dep_share * 100:.1f}%：填洼改动面较大，坡度/曲率不受影响但流向会变")
+        # Deep fill over almost the whole tile means the scene has no usable outlet: either a
+        # genuinely closed basin or a tile that clipped the river. Both make filling useless, and
+        # the two cannot be told apart from inside the tile — the spill elevation can.
+        whole_tile_sink = dep_share >= 0.30 and dmax >= 10.0
+        if whole_tile_sink:
+            warnings.append("≥30% 面积被填、且填深 >10 m：要么是大型内流盆地，要么是图幅切断了"
+                            "排水口。先看 spill_elevation 是否接近图幅最高点——是的话扩边或指定"
+                            "出水口，不要直接填洼")
+
+        noisy_minima = local_minima - flat_cells
+        if noisy_minima / dem.size >= 0.01:
+            warnings.append(f"洼地内无下游的格 {noisy_minima} 个（占 {noisy_minima / dem.size * 100:.1f}%），"
+                            "多为数据噪声；`min_depth` 调到 0.2–0.5 可压掉大部分碎坑")
+
+        advice = {
+            "ok": "可直接 `ras.flow(fill=True)` → `ras.hand` / `ras.catchment`；洼地规模小，填洼代价可接受。",
+            "caution": "可填洼，但 HAND 与河网在深洼地附近要抽查；必要时用 `min_area_km2` 过滤假河道。",
+            "unsuitable": "不要直接填洼。先用 `ras.flow(fill=False)` 看原始流向，或按 `fill_depth` "
+                          "把深洼地掩掉再建河网；HAND 与 catchment 在全内流区不适用。",
+        }[level]
+
+        base = out_dir or str(TEMP_DIR)
+        import os
+
+        os.makedirs(base, exist_ok=True)
+        paths = {
+            "fill_depth": _write_raster(os.path.join(base, "depression_fill_depth.tif"), depth, profile),
+            "sink_id": _write_raster(os.path.join(base, "depression_sink_id.tif"),
+                                     sink_id.astype(np.int32), profile, dtype="int32"),
+        }
+
+        return json.dumps({
+            "tool": "ras.depressions",
+            "paths": paths,
+            "stats": {
+                "depression_count": int(n_sink),
+                "depression_cells": dep_cells,
+                "depression_share": round(dep_share, 4),
+                "max_depth_m": round(dmax, 3),
+                "depth_percentiles_m": pct,
+                "volume_m3": round(float(sum_depth[1:].sum()) * cell_area, 2),
+                "filled_cells": int(raised),
+                "endorheic_share": round(endorheic_share, 4),
+                "endorheic_share_deep": round(endorheic_deep, 4),
+                "local_minima_cells": local_minima,
+                "flat_cells": flat_cells,
+                "elevation_range_m": [round(float(dem.min()), 2), round(float(dem.max()), 2)],
+                "deep_threshold_m": float(deep_threshold),
+            },
+            "largest_sinks": deepest_sinks,
+            "whole_tile_sink": bool(whole_tile_sink),
+            "applicability": {"level": level, "reasons": reasons, "advice": advice,
+                              "affected_tools": ["ras.flow", "ras.hand", "ras.catchment",
+                                                 "ras.river_network"]},
+            "warnings": warnings,
+            "cell_size_m": {"x": float(xres), "y": float(yres), "note": note},
+            "shape": [int(h), int(w)],
+        }, ensure_ascii=False)
+    except Exception as e:
+        return _error("ras.depressions", e, dem_path=dem_path)
+
+
 def _parse_points(spec: str) -> List[Tuple[float, float]]:
     """Parse ``"x,y;x,y"`` (or space-separated) into a list of pairs."""
     pts: List[Tuple[float, float]] = []

@@ -67,6 +67,9 @@ EXTRA_META = {
     "vec.service_area": {"relevance": "★★★", "transfer": "A",
                          "usage": "沿路网的等距/等时服务区，设施覆盖与盲区评估",
                          "dep": "networkx / shapely"},
+    "ras.depressions": {"relevance": "★★★", "transfer": "A",
+                        "usage": "填洼深度与内流诊断：判断 flow/hand/catchment 能不能直接用这片 DEM",
+                        "dep": "numpy / scikit-image"},
 }
 
 # 功能域（主域唯一）。键为 MCP 工具名，值为域名 key。
@@ -101,7 +104,7 @@ assign("asset",
 assign("terrain", "seg.landslide_ms", "seg.landslide_bitemporal", "seg.vegetation", "seg.landcover",
        "ras.slope", "ras.hillshade", "ras.terrain", "ras.flow", "ras.contour",
        "ras.catchment", "ras.geomorphons", "ras.river_network", "ras.hand",
-       "ras.wetness")
+       "ras.wetness", "ras.depressions")
 assign("other",
        "seg.lava", "seg.plane", "seg.ship", "seg.helicopter", "seg.vehicle", "seg.pool_aerial",
        "seg.swimming_pool", "seg.playground", "seg.roundabout",

@@ -6204,7 +6204,7 @@
     "func": "ras_catchment",
     "module": "terrain",
     "source": "src/dora/tools/terrain.py",
-    "lineno": 692,
+    "lineno": 912,
     "loc": 283,
     "signature": "dem_path: str, pour_points: Optional[str]=None, pour_crs: str='same', snap_radius_m: float=0.0, min_area_cells: int=1, simplify_m: float=0.0, out_dir: Optional[str]=None, out_geojson: Optional[str]=None",
     "params": [
@@ -6303,7 +6303,7 @@
         "type": "int",
         "required": false,
         "default": "1",
-        "desc": "Drop catchments smaller than this and report them (default 1)"
+        "desc": "洼地最小格数，小于它的当碎坑丢掉"
       },
       {
         "name": "simplify_m",
@@ -6364,7 +6364,7 @@
     "func": "ras_contour",
     "module": "terrain",
     "source": "src/dora/tools/terrain.py",
-    "lineno": 1552,
+    "lineno": 1772,
     "loc": 68,
     "signature": "dem_path: str, interval: float, base: Optional[float]=None, min_length: float=0.0, out_path: Optional[str]=None",
     "params": [
@@ -6477,6 +6477,150 @@
       "ras.hillshade",
       "ras.terrain",
       "ras.vectorize"
+    ]
+  },
+  {
+    "name": "ras.depressions",
+    "func": "ras_depressions",
+    "module": "terrain",
+    "source": "src/dora/tools/terrain.py",
+    "lineno": 674,
+    "loc": 189,
+    "signature": "dem_path: str, min_depth: float=0.1, min_area_cells: int=1, deep_threshold: float=1.0, epsilon: float=0.0001, out_dir: Optional[str]=None",
+    "params": [
+      {
+        "name": "dem_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "min_depth",
+        "type": "float",
+        "required": false,
+        "default": "0.1"
+      },
+      {
+        "name": "min_area_cells",
+        "type": "int",
+        "required": false,
+        "default": "1"
+      },
+      {
+        "name": "deep_threshold",
+        "type": "float",
+        "required": false,
+        "default": "1.0"
+      },
+      {
+        "name": "epsilon",
+        "type": "float",
+        "required": false,
+        "default": "0.0001"
+      },
+      {
+        "name": "out_dir",
+        "type": "Optional[str]",
+        "required": false,
+        "default": "None"
+      }
+    ],
+    "docstring": "Description:\nDiagnose closed depressions and endorheic ground before any hydrological routing.\nFilling is what ras.flow / ras.hand / ras.catchment do silently; this tool reports how much\nterrain that filling invents, where the deepest sinks are, and whether the scene should be\nfilled at all.\n\nFill depth is `priority-flood filled DEM - original DEM`. A depression is a connected run of\ncells deeper than `min_depth`. The endorheic share is measured on the **original** DEM: the\nshare of cells whose D8 flow path never reaches the scene border, i.e. whose water cannot\nleave the tile by surface runoff. That is the honest number for \"is this a basin?\" — the\nfilled flow field always drains somewhere by construction.\n\nParameters:\n- dem_path (str): Path to a single-band DEM (GeoTIFF); elevation in metres\n- min_depth (float): Depth in metres a cell must exceed to count as depressed (default 0.1)\n- min_area_cells (int): Ignore depressions smaller than this many cells (default 1)\n- deep_threshold (float): Depth in metres above which a sink is called deep (default 1.0)\n- epsilon (float): Priority-flood gradient in metres per cell (default 1e-4)\n- out_dir (str): Directory for the outputs; defaults to the session temp directory\n\nReturns:\n- paths (dict): Fill-depth raster and sink-id raster (0 = not a depression)\n- stats (dict): Depression count and area share, depth percentiles, storage volume, endorheic shares, local minima\n- largest_sinks (list): Ten largest depressions with area, max depth, spill elevation and location\n- applicability (dict): Level ok / caution / unsuitable, the reasons, and what to do instead\n- warnings (list): Human-readable red flags\n- cell_size_m (dict): Cell size used (degrees are converted to metres)",
+    "artifacts": [],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "★★★",
+    "transfer": "A",
+    "usage": "填洼深度与内流诊断：判断 flow/hand/catchment 能不能直接用这片 DEM",
+    "dep": "numpy / scikit-image",
+    "domain": "terrain",
+    "has_try": true,
+    "desc_cn": "填洼深度与内流诊断：判断 flow/hand/catchment 能不能直接用这片 DEM",
+    "desc_raw": "Diagnose closed depressions and endorheic ground before any hydrological routing. Filling is what ras.flow / ras.hand / ras.catchment do silently; this tool reports how much terrain that filling invents, where the deepest sinks are, and whether the scene should be filled at all. Fill depth is `priority-flood filled DEM - original DEM`. A depression is a connected run of cells deeper than `min_depth`. The endorheic share is measured on the **original** DEM: the share of cells whose D8 flow path never reaches the scene border, i.e. whose water cannot leave the tile by surface runoff. That is the",
+    "params_doc": [
+      {
+        "name": "dem_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "DEM 路径"
+      },
+      {
+        "name": "min_depth",
+        "type": "float",
+        "required": false,
+        "default": "0.1",
+        "desc": "多深算一个坑（米）。0.1 可滤掉大部分数据噪声"
+      },
+      {
+        "name": "min_area_cells",
+        "type": "int",
+        "required": false,
+        "default": "1",
+        "desc": "洼地最小格数，小于它的当碎坑丢掉"
+      },
+      {
+        "name": "deep_threshold",
+        "type": "float",
+        "required": false,
+        "default": "1.0",
+        "desc": "「深坑」的深度门槛（米），用于内流比例与警告"
+      },
+      {
+        "name": "epsilon",
+        "type": "float",
+        "required": false,
+        "default": "0.0001",
+        "desc": "填洼时的抬升步长（米），给平地一个微梯度"
+      },
+      {
+        "name": "out_dir",
+        "type": "Optional[str]",
+        "required": false,
+        "default": "None",
+        "desc": "Directory for the outputs; defaults to the session temp directory"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "paths",
+        "type": "dict",
+        "desc": "Fill-depth raster and sink-id raster (0 = not a depression)"
+      },
+      {
+        "name": "stats",
+        "type": "dict",
+        "desc": "Depression count and area share, depth percentiles, storage volume, endorheic shares, local minima"
+      },
+      {
+        "name": "largest_sinks",
+        "type": "list",
+        "desc": "Ten largest depressions with area, max depth, spill elevation and location"
+      },
+      {
+        "name": "applicability",
+        "type": "dict",
+        "desc": "Level ok / caution / unsuitable, the reasons, and what to do instead"
+      },
+      {
+        "name": "warnings",
+        "type": "list",
+        "desc": "Human-readable red flags"
+      },
+      {
+        "name": "cell_size_m",
+        "type": "dict",
+        "desc": "Cell size used (degrees are converted to metres)"
+      }
+    ],
+    "boundary": "`fill_depth = 填洼后 − 原始`，量的是「为了排水要抬高多少」，不是「地表下凹多少」。它只回答一个问题：把这片 DEM 直接丢给 `ras.flow(fill=True)` 会造出多少假地形。内流比例在**原始 DEM** 上按 D8 能否走到图幅边界算，平地用填洼后的 ε 梯度打破平局——否则整片平原会报成 90% 内流（开发时就是这个坑）。",
+    "pitfall": "**图幅边界不是出水口时，整幅会被填成一个大坑**。实测 Landslide4Sense 的日本 DEM 切片（1384×1922、10 m）：最大洼地 127 km²、填深 114 m、98% 面积排不出图幅——这不是真内流盆地，是切片把河谷出口切掉了。看 `spill_elevation` 是否接近图幅最高点；`whole_tile_sink: true` 就是这个信号，先扩边或指定出水口再谈填洼。",
+    "tip": "判断能不能填洼看三个数：`max_depth_m` 配上 `depression_share`（>10 m 且成片占 5% 以上，基本不能直接用；单个深坑只算个案）、`endorheic_share_deep`（>20% 说明大片水本来就不出图幅）、`depression_share`（占比大说明填洼改动面大）。深洼地清单里的 `volume_m3` 是「填平要抹掉的蓄水量」，可直接与水库库容对比。",
+    "related": [
+      "ras.flow",
+      "ras.hand",
+      "ras.catchment",
+      "ras.river_network"
     ]
   },
   {
@@ -6739,7 +6883,7 @@
     "func": "ras_hand",
     "module": "terrain",
     "source": "src/dora/tools/terrain.py",
-    "lineno": 1290,
+    "lineno": 1510,
     "loc": 133,
     "signature": "dem_path: str, min_area_km2: float=1.0, river_threshold: Optional[int]=None, stages: Optional[str]=None, fill: bool=True, out_dir: Optional[str]=None",
     "params": [
@@ -6984,7 +7128,7 @@
     "func": "ras_river_network",
     "module": "terrain",
     "source": "src/dora/tools/terrain.py",
-    "lineno": 1032,
+    "lineno": 1252,
     "loc": 234,
     "signature": "dem_path: str, min_area_km2: float=1.0, river_threshold: Optional[int]=None, fill: bool=True, simplify_m: float=0.0, out_dir: Optional[str]=None",
     "params": [
@@ -7301,7 +7445,7 @@
     "func": "ras_wetness",
     "module": "terrain",
     "source": "src/dora/tools/terrain.py",
-    "lineno": 1446,
+    "lineno": 1666,
     "loc": 85,
     "signature": "dem_path: str, indices: str='twi,spi,sti', min_slope_deg: float=0.1, fill: bool=True, out_dir: Optional[str]=None",
     "params": [
