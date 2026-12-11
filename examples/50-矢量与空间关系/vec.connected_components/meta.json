@@ -1,11 +1,13 @@
 {
   "tool": "vec.connected_components",
   "inputs": [
-    "images/heatisland/09LD1638/osm/buildings.geojson（79 个建筑面，已转 EPSG:6677）"
+    "Tokyo OSM 建筑面 79 个（EPSG:6677，坐标单位为米）"
   ],
-  "figures": {},
-  "caption": "",
-  "note": "",
+  "figures": {
+    "out": "out.webp"
+  },
+  "caption": "同色 = 同一个连通分量（1 m 容差）",
+  "note": "79 个面并成 61 片；tol=0 时是 78 片——只有一对共边。矢量分支按几何接触建图，不是数要素条数。",
   "status": "real",
-  "wall_time_s": 0.01
+  "wall_time_s": 0.13
 }

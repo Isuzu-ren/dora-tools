@@ -1,3 +1,4 @@
 {
-  "vector_path": "<work>/fixtures/buildings.geojson"
+  "vector_path": "<work>/fixtures/buildings.geojson",
+  "tolerance_m": 1.0
 }

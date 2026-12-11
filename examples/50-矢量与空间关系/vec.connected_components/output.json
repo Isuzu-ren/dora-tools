@@ -1,6 +1,59 @@
 {
   "tool": "vec.connected_components",
-  "count": 79,
+  "count": 61,
+  "feature_count": 79,
+  "mode": "vector",
+  "tolerance_m": 1.0,
+  "empty_features": 0,
+  "components": [
+    {
+      "component": 1,
+      "feature_count": 9,
+      "geometry_types": [
+        "Polygon"
+      ],
+      "area_m2": 662.15,
+      "length_m": 309.78,
+      "bbox": [
+        -12431.699,
+        -33943.943,
+        -12400.0,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "component": 2,
+      "feature_count": 5,
+      "geometry_types": [
+        "Polygon"
+      ],
+      "area_m2": 1050.13,
+      "length_m": 349.77,
+      "bbox": [
+        -12624.423,
+        -34003.851,
+        -12580.786,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "component": 3,
+      "feature_count": 2,
+      "geometry_types": [
+        "Polygon"
+      ],
+      "area_m2": 334.51,
+      "length_m": 107.72,
+      "bbox": [
+        -12434.461,
+        -33982.665,
+        -12407.03,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    "…（共 10 条，此处省略）"
+  ],
+  "labels_path": "<temp_dir>/components_ca5d09.geojson",
   "vector_path": "<work>/fixtures/buildings.geojson",
-  "mode": "vector"
+  "units": "metres"
 }

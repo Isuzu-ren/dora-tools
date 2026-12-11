@@ -5215,7 +5215,7 @@
     "func": "ras_focal_stats",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3779,
+    "lineno": 3892,
     "loc": 87,
     "signature": "raster_path: str, statistic: str='mean', window_size: int=5, nodata: Optional[float]=None, out_path: Optional[str]=None",
     "params": [
@@ -5495,7 +5495,7 @@
     "func": "ras_reproject",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3619,
+    "lineno": 3732,
     "loc": 55,
     "signature": "raster_path: str, dst_crs: str, resampling: str='bilinear', out_path: Optional[str]=None",
     "params": [
@@ -5600,7 +5600,7 @@
     "func": "ras_resample",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3693,
+    "lineno": 3806,
     "loc": 58,
     "signature": "raster_path: str, target_pixel_size_m: float, resampling: str='bilinear', out_path: Optional[str]=None",
     "params": [
@@ -7017,7 +7017,7 @@
     "func": "ras_hillshade",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3470,
+    "lineno": 3583,
     "loc": 60,
     "signature": "dem_path: str, azimuth: float=315.0, altitude: float=45.0, z_factor: float=1.0, out_path: Optional[str]=None",
     "params": [
@@ -7257,7 +7257,7 @@
     "func": "ras_slope",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3548,
+    "lineno": 3661,
     "loc": 51,
     "signature": "dem_path: str, units: str='degrees', out_path: Optional[str]=None",
     "params": [
@@ -7836,7 +7836,7 @@
     "func": "vec_betweenness",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4541,
+    "lineno": 4654,
     "loc": 84,
     "signature": "graph_path: str, top_k: int=10, weight: str='length', sample_k: int=0, drop_damaged: bool=False",
     "params": [
@@ -7977,7 +7977,7 @@
     "func": "vec_buffer",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2360,
+    "lineno": 2473,
     "loc": 37,
     "signature": "vector_path: str, meter: float",
     "params": [
@@ -8041,7 +8041,7 @@
     "func": "build_road_graph",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2538,
+    "lineno": 2651,
     "loc": 76,
     "signature": "centerline_path: str",
     "params": [
@@ -8095,7 +8095,7 @@
     "func": "vec_centroid_tool",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2280,
+    "lineno": 2393,
     "loc": 5,
     "signature": "vector_path: str, feature_idx: int=0, raster_path: str=None",
     "params": [
@@ -8175,7 +8175,7 @@
     "func": "vec_clip",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3397,
+    "lineno": 3510,
     "loc": 48,
     "signature": "vector_path: str, roi_vector_path: str",
     "params": [
@@ -8249,18 +8249,36 @@
     "func": "vec_connected_components",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 1903,
-    "loc": 39,
-    "signature": "vector_path: str",
+    "lineno": 1918,
+    "loc": 36,
+    "signature": "vector_path: str, tolerance_m: float=0.0, pixel_size_m: Optional[float]=None, return_labels: bool=True",
     "params": [
       {
         "name": "vector_path",
         "type": "str",
         "required": true,
         "default": null
+      },
+      {
+        "name": "tolerance_m",
+        "type": "float",
+        "required": false,
+        "default": "0.0"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "Optional[float]",
+        "required": false,
+        "default": "None"
+      },
+      {
+        "name": "return_labels",
+        "type": "bool",
+        "required": false,
+        "default": "True"
       }
     ],
-    "docstring": "Description:\nSummarize the connected components based on vector GeoJSON or a raster mask.\n\nParameters:\n- vector_path (str): Path to the vector GeoJSON\n\nReturns:\n- count (int): Number of polygons/components\n- vector_path or mask_path (str): Echo of the input path",
+    "docstring": "Description:\nCount connected components of a vector layer (features that touch, overlap, or lie within\n`tolerance_m` of each other), or of a raster mask.\n\nFor vectors the components are built on geometry contact: polygons sharing an edge, lines\nsharing an endpoint, or any pair closer than `tolerance_m` fall into the same component.\nThis counts components, not features — 200 touching building footprints are one component.\nEmpty geometries are excluded and counted separately.\n\nParameters:\n- vector_path (str): Path to a vector layer (GeoJSON); a raster mask is used as a fallback\n- tolerance_m (float): Distance under which two features count as connected (default 0)\n- pixel_size_m (float): Metres per coordinate unit for layers without a CRS (default None)\n- return_labels (bool): Also write the layer with a `component` column (default True)\n\nReturns:\n- count (int): Number of connected components\n- feature_count (int): Number of input features\n- mode (str): \"vector\" or \"raster\"\n- tolerance_m (float): Distance threshold actually applied\n- empty_features (int): Features skipped because their geometry is empty\n- components (list): Ten largest components with feature count, geometry types, area, length and bbox\n- labels_path (str|null): Layer with a `component` column, when requested and vector input\n- vector_path (str): Echo of the input path",
     "artifacts": [
       "mask_path",
       "vector_path"
@@ -8274,7 +8292,7 @@
     "domain": "vector",
     "has_try": true,
     "desc_cn": "数淹没片数、损毁建筑栋数",
-    "desc_raw": "Summarize the connected components based on vector GeoJSON or a raster mask.",
+    "desc_raw": "Count connected components of a vector layer (features that touch, overlap, or lie within `tolerance_m` of each other), or of a raster mask. For vectors the components are built on geometry contact: polygons sharing an edge, lines sharing an endpoint, or any pair closer than `tolerance_m` fall into the same component. This counts components, not features — 200 touching building footprints are one component. Empty geometries are excluded and counted separately.",
     "params_doc": [
       {
         "name": "vector_path",
@@ -8282,20 +8300,77 @@
         "required": true,
         "default": null,
         "desc": "矢量路径（GeoJSON）"
+      },
+      {
+        "name": "tolerance_m",
+        "type": "float",
+        "required": false,
+        "default": "0.0",
+        "desc": "距离容差（米）：两要素近于此值就算连通。经纬度图层会先投影再量"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "Optional[float]",
+        "required": false,
+        "default": "None",
+        "desc": "像元边长（米）。掩膜无地理参考时必须显式给出"
+      },
+      {
+        "name": "return_labels",
+        "type": "bool",
+        "required": false,
+        "default": "True",
+        "desc": "是否额外输出带 `component` 列的图层（便于接 dissolve 或出图）"
       }
     ],
     "returns_doc": [
       {
         "name": "count",
         "type": "int",
-        "desc": "Number of polygons/components"
+        "desc": "Number of connected components"
+      },
+      {
+        "name": "feature_count",
+        "type": "int",
+        "desc": "Number of input features"
+      },
+      {
+        "name": "mode",
+        "type": "str",
+        "desc": "\"vector\" or \"raster\""
+      },
+      {
+        "name": "tolerance_m",
+        "type": "float",
+        "desc": "Distance threshold actually applied"
+      },
+      {
+        "name": "empty_features",
+        "type": "int",
+        "desc": "Features skipped because their geometry is empty"
+      },
+      {
+        "name": "components",
+        "type": "list",
+        "desc": "Ten largest components with feature count, geometry types, area, length and bbox"
+      },
+      {
+        "name": "labels_path",
+        "type": "str|null",
+        "desc": "Layer with a `component` column, when requested and vector input"
+      },
+      {
+        "name": "vector_path",
+        "type": "str",
+        "desc": "Echo of the input path"
       }
     ],
-    "boundary": "**只对栅格输入真的数连通块**（8 连通标号）。矢量输入时直接返回要素条数 `len(gdf)`，不是连通分量——200 个互相挨着的碎片会报成 200 个。",
-    "pitfall": "矢量的「连通」在拓扑上有歧义（共享边算不算连通、点接触算不算），所以实现干脆没做。真需要时把矢量栅格化后再调，或先在 GIS 里做 dissolve。",
-    "tip": "数「几片独立积水」这类问题，喂栅格掩膜最可靠；喂 GeoJSON 得到的是图斑个数。",
+    "boundary": "矢量分支按**几何接触**建图：共享边、共享端点、重叠、或距离 ≤ `tolerance_m` 都算连通。这是 GIS 里「多边形连通」的常规口径，但不等于「同一片」——两个只在角上碰到的面也算一个分量（`intersects` 语义，不是 `overlaps`）。栅格分支仍是 8 连通标号。",
+    "pitfall": "`tolerance_m` 按**米**算：经纬度图层会先投影到本地 UTM 再量距离（0.001° 约 111 m，不是 0.001）。无 CRS 的像素坐标图层要显式给 `pixel_size_m`，否则容差就是坐标单位、`area_m2`/`length_m` 返回 `null`。",
+    "tip": "实测 Tokyo OSM：79 个建筑面在 tol=0 时是 78 个分量（只有一对共边），tol=1 m 时并成 61 个；210 条道路是 14 个分量、最大一块 196 条。数「几片独立积水」仍建议喂栅格掩膜（无拓扑歧义），矢量的价值在于 `labels_path` 的 `component` 列——可以直接接 `vec.dissolve`。",
     "related": [
       "vec.build_graph",
+      "vec.dissolve",
       "ras.vectorize",
       "mask.compose_multiclass"
     ]
@@ -8305,7 +8380,7 @@
     "func": "vec_convex_hull",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3887,
+    "lineno": 4000,
     "loc": 30,
     "signature": "vector_path: str, out_path: Optional[str]=None",
     "params": [
@@ -8379,7 +8454,7 @@
     "func": "vec_dissolve",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3992,
+    "lineno": 4105,
     "loc": 26,
     "signature": "vector_path: str, by: Optional[str]=None, out_path: Optional[str]=None",
     "params": [
@@ -8466,7 +8541,7 @@
     "func": "vec_filter_by_area",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3058,
+    "lineno": 3171,
     "loc": 28,
     "signature": "vector_path: str, min_area_m2: float, pixel_size_m: float",
     "params": [
@@ -8537,7 +8612,7 @@
     "func": "vec_filter_by_attribute",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3105,
+    "lineno": 3218,
     "loc": 43,
     "signature": "vector_path: str, attribute_name: str, allowed_values: ListStr",
     "params": [
@@ -8608,7 +8683,7 @@
     "func": "vec_filter_by_distance_tool",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3233,
+    "lineno": 3346,
     "loc": 6,
     "signature": "vector_path: str, center_lat: float, center_lon: float, max_distance_m: float",
     "params": [
@@ -8716,7 +8791,7 @@
     "func": "graph_shortest_path",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2720,
+    "lineno": 2833,
     "loc": 62,
     "signature": "graph_path: str, start: ListInt, end: ListInt, pixel_size_m: float=1.0, snap_buffer_px: int=SNAP_BUFFER_PX",
     "params": [
@@ -8832,7 +8907,7 @@
     "func": "vec_intersect",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2014,
+    "lineno": 2127,
     "loc": 120,
     "signature": "vector_a_path: str, vector_b_path: str, pixel_size_m: float=None",
     "params": [
@@ -8929,7 +9004,7 @@
     "func": "vec_isolation_report",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4413,
+    "lineno": 4526,
     "loc": 101,
     "signature": "graph_path: str, pixel_size_m: float=1.0, origin: Optional[ListInt]=None, top_n: int=10, max_snap_px: int=SNAP_BUFFER_PX",
     "params": [
@@ -9100,7 +9175,7 @@
     "func": "vec_kbuffer",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2411,
+    "lineno": 2524,
     "loc": 36,
     "signature": "vector_path: str, meters: ListFloat",
     "params": [
@@ -9164,7 +9239,7 @@
     "func": "vec_length",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2798,
+    "lineno": 2911,
     "loc": 25,
     "signature": "vector_path: str, pixel_size_m: float=None",
     "params": [
@@ -9229,7 +9304,7 @@
     "func": "vec_max_polygon",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2156,
+    "lineno": 2269,
     "loc": 38,
     "signature": "vector_path: str, pixel_size_m: float=None, topk: int=1",
     "params": [
@@ -9326,7 +9401,7 @@
     "func": "vec_polygon_nearest",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3260,
+    "lineno": 3373,
     "loc": 122,
     "signature": "vector_a_path: str, vector_b_path: str, pixel_size_m: float=None, topk: int=1",
     "params": [
@@ -9422,7 +9497,7 @@
     "func": "vec_perimeter",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2840,
+    "lineno": 2953,
     "loc": 25,
     "signature": "vector_path: str, pixel_size_m: float=None",
     "params": [
@@ -9481,7 +9556,7 @@
     "func": "vec_pixel_to_world",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2303,
+    "lineno": 2416,
     "loc": 34,
     "signature": "raster_path: str, pixel_row: int, pixel_col: int",
     "params": [
@@ -9571,7 +9646,7 @@
     "func": "vec_point_in_polygon",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4097,
+    "lineno": 4210,
     "loc": 35,
     "signature": "points_path: str, polygons_path: str, polygon_id_field: Optional[str]=None",
     "params": [
@@ -9651,7 +9726,7 @@
     "func": "vec_raster_stats",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2888,
+    "lineno": 3001,
     "loc": 154,
     "signature": "vector_path: str, raster_path: str, stats: ListStr=None, band: int=1, return_features: bool=True, min_pixels: int=1, all_touched: bool=False",
     "params": [
@@ -9793,7 +9868,7 @@
     "func": "vec_repair_min_edges",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4164,
+    "lineno": 4277,
     "loc": 127,
     "signature": "graph_path: str, source: Optional[Union[str, int]]=None, target: Optional[Union[str, int]]=None, blocked_attr: str='damaged'",
     "params": [
@@ -9910,7 +9985,7 @@
     "func": "road_centerline_extraction",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 2480,
+    "lineno": 2593,
     "loc": 40,
     "signature": "mask_path: str, intact_classes: ListInt=None, damaged_classes: ListInt=None",
     "params": [
@@ -9985,7 +10060,7 @@
     "func": "vec_service_area",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4659,
+    "lineno": 4772,
     "loc": 137,
     "signature": "graph_path: str, origins: ListListInt, radius_m: float=1000.0, pixel_size_m: float=1.0, drop_damaged: bool=True, max_snap_px: int=SNAP_BUFFER_PX, hull: bool=True",
     "params": [
@@ -10172,7 +10247,7 @@
     "func": "vec_simplify",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 4037,
+    "lineno": 4150,
     "loc": 43,
     "signature": "vector_path: str, tolerance: float, preserve_topology: bool=True, out_path: Optional[str]=None",
     "params": [
@@ -10272,7 +10347,7 @@
     "func": "vec_voronoi",
     "module": "analysis",
     "source": "src/dora/tools/analysis.py",
-    "lineno": 3934,
+    "lineno": 4047,
     "loc": 40,
     "signature": "points_path: str, boundary_path: Optional[str]=None, out_path: Optional[str]=None",
     "params": [

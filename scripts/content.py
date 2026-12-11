@@ -192,6 +192,8 @@ PARAM_HINTS = {
     "snap_radius_m": "在半径内把出水口吸附到汇流量最大的格（0 = 不吸附）",
     "epsilon": "填洼时的抬升步长（米），给平地一个微梯度",
     "classes": "要保留的类别值列表",
+    "tolerance_m": "距离容差（米）：两要素近于此值就算连通。经纬度图层会先投影再量",
+    "return_labels": "是否额外输出带 `component` 列的图层（便于接 dissolve 或出图）",
     "min_depth": "多深算一个坑（米）。0.1 可滤掉大部分数据噪声",
     "min_area_cells": "洼地最小格数，小于它的当碎坑丢掉",
     "deep_threshold": "「深坑」的深度门槛（米），用于内流比例与警告",
@@ -590,12 +592,16 @@ NOTES = {
         "related": ["vec.isolation_report", "vec.graph_shortest_path", "vec.buffer", "poi.filter_by_damage"],
     },
     "vec.connected_components": {
-        "boundary": "**只对栅格输入真的数连通块**（8 连通标号）。矢量输入时直接返回要素条数 `len(gdf)`，"
-                    "不是连通分量——200 个互相挨着的碎片会报成 200 个。",
-        "pitfall": "矢量的「连通」在拓扑上有歧义（共享边算不算连通、点接触算不算），所以实现干脆没做。"
-                   "真需要时把矢量栅格化后再调，或先在 GIS 里做 dissolve。",
-        "tip": "数「几片独立积水」这类问题，喂栅格掩膜最可靠；喂 GeoJSON 得到的是图斑个数。",
-        "related": ["vec.build_graph", "ras.vectorize", "mask.compose_multiclass"],
+        "boundary": "矢量分支按**几何接触**建图：共享边、共享端点、重叠、或距离 ≤ `tolerance_m` 都算连通。"
+                    "这是 GIS 里「多边形连通」的常规口径，但不等于「同一片」——两个只在角上碰到的面"
+                    "也算一个分量（`intersects` 语义，不是 `overlaps`）。栅格分支仍是 8 连通标号。",
+        "pitfall": "`tolerance_m` 按**米**算：经纬度图层会先投影到本地 UTM 再量距离（0.001° 约 111 m，"
+                   "不是 0.001）。无 CRS 的像素坐标图层要显式给 `pixel_size_m`，否则容差就是坐标单位、"
+                   "`area_m2`/`length_m` 返回 `null`。",
+        "tip": "实测 Tokyo OSM：79 个建筑面在 tol=0 时是 78 个分量（只有一对共边），tol=1 m 时并成 61 个；"
+               "210 条道路是 14 个分量、最大一块 196 条。数「几片独立积水」仍建议喂栅格掩膜（无拓扑歧义），"
+               "矢量的价值在于 `labels_path` 的 `component` 列——可以直接接 `vec.dissolve`。",
+        "related": ["vec.build_graph", "vec.dissolve", "ras.vectorize", "mask.compose_multiclass"],
     },
     "tool.loop": {
         "tip": "把一条链变成批处理。实测：IF 模式把每轮平均工具步数从 6.9–9.5 降到 4.6，但分数没变——瓶颈在参数绑定，而 `bind` 正是它的解法。",
@@ -696,8 +702,8 @@ PLAIN = {
     "vec.filter_by_area": "把太小的碎块删掉。模型输出常有零星噪点，几百平方米以下的一律当噪声清掉。",
     "vec.dissolve": "把挨在一起的碎块合并成整片。淹没区原本是几十个小斑块，合并后才是「一片洪区」。",
     "vec.point_in_polygon": "判断一个点是不是落在某个范围里。村子在不在淹没区、站点在不在风险区，一问就知道。",
-    "vec.connected_components": "数一数范围图里有多少个互不相连的块。有几片独立积水、几处独立损毁，靠它数——"
-                             "只对栅格掩膜可靠，矢量输入返回的是图斑个数。",
+    "vec.connected_components": "把地图上的图形按「挨不挨着」分组，数出一共有几片——200 栋连成一片的房子"
+                                "算 1 片，不是 200 片。栅格掩膜和矢量图层都能用。",
     "vec.max_polygon": "从一堆图斑里挑出最大的那几块，用来定位主灾区。",
     "vec.centroid": "算每个图斑的中心点，用来标注「灾情中心在哪」。",
     "vec.pixel_to_world": "把图上的行列号换算成经纬度，方便上报和在地图上定位。",

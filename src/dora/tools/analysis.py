@@ -1890,17 +1890,34 @@ def ras_concat(image_path_list: ListStr, dim: str = "bands") -> str:
 
 @mcp.tool(name="vec.connected_components", description='''
 Description:
-Summarize the connected components based on vector GeoJSON or a raster mask.
+Count connected components of a vector layer (features that touch, overlap, or lie within
+`tolerance_m` of each other), or of a raster mask.
+
+For vectors the components are built on geometry contact: polygons sharing an edge, lines
+sharing an endpoint, or any pair closer than `tolerance_m` fall into the same component.
+This counts components, not features — 200 touching building footprints are one component.
+Empty geometries are excluded and counted separately.
 
 Parameters:
-- vector_path (str): Path to the vector GeoJSON
+- vector_path (str): Path to a vector layer (GeoJSON); a raster mask is used as a fallback
+- tolerance_m (float): Distance under which two features count as connected (default 0)
+- pixel_size_m (float): Metres per coordinate unit for layers without a CRS (default None)
+- return_labels (bool): Also write the layer with a `component` column (default True)
 
 Returns:
-- count (int): Number of polygons/components
-- vector_path or mask_path (str): Echo of the input path
+- count (int): Number of connected components
+- feature_count (int): Number of input features
+- mode (str): "vector" or "raster"
+- tolerance_m (float): Distance threshold actually applied
+- empty_features (int): Features skipped because their geometry is empty
+- components (list): Ten largest components with feature count, geometry types, area, length and bbox
+- labels_path (str|null): Layer with a `component` column, when requested and vector input
+- vector_path (str): Echo of the input path
 ''')
 @_tool_guard("vec.connected_components")
-def vec_connected_components(vector_path: str) -> str:
+def vec_connected_components(vector_path: str, tolerance_m: float = 0.0,
+                             pixel_size_m: Optional[float] = None,
+                             return_labels: bool = True) -> str:
     if vector_path is None or not os.path.exists(str(vector_path)):
         return {
             "tool": "vec.connected_components",
@@ -1913,12 +1930,7 @@ def vec_connected_components(vector_path: str) -> str:
     if GEO_DEPS_OK:
         try:
             gdf = gpd.read_file(vector_path)
-            return {
-                "tool": "vec.connected_components",
-                "count": int(len(gdf)),
-                "vector_path": vector_path,
-                "mode": "vector",
-            }
+            return _vector_connected_components(gdf, vector_path, tolerance_m, pixel_size_m, return_labels)
         except Exception as exc:
             vector_error = str(exc)
     else:
@@ -1941,7 +1953,108 @@ def vec_connected_components(vector_path: str) -> str:
     return result
 
 
+def _vector_connected_components(gdf, path: str, tolerance_m: float, pixel_size_m: Optional[float],
+                                 return_labels: bool) -> str:
+    """Union-find over geometry contact, one pass with an STRtree to avoid O(n²) checks."""
+    from shapely.strtree import STRtree
 
+    n = int(len(gdf))
+    tol = max(float(tolerance_m or 0.0), 0.0)
+    if n == 0:
+        return {"tool": "vec.connected_components", "count": 0, "feature_count": 0,
+                "mode": "vector", "tolerance_m": tol, "empty_features": 0,
+                "components": [], "labels_path": None, "vector_path": path}
+
+    # Distances are measured in the layer's metric frame so that `tolerance_m` really is
+    # metres even for a geographic CRS (0.001° is ~111 m, not 0.001).
+    try:
+        frame, factor = _metric_frame(gdf, pixel_size_m)
+    except Exception:
+        frame, factor = gdf, (float(pixel_size_m) if pixel_size_m else None)
+    geoms = list(frame.geometry)
+    valid = [i for i, g in enumerate(geoms) if g is not None and not g.is_empty]
+    tol_coord = tol / factor if factor else tol
+
+    parent = list(range(n))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    if len(valid) > 1:
+        tree = STRtree([geoms[i] for i in valid])
+        for k, i in enumerate(valid):
+            gi = geoms[i]
+            if tol_coord > 0:
+                try:
+                    candidates = tree.query(gi, predicate="dwithin", distance=tol_coord)
+                    close = True
+                except Exception:                       # older shapely: filter by distance below
+                    candidates = tree.query(gi.buffer(tol_coord))
+                    close = False
+            else:
+                candidates = tree.query(gi)
+                close = True
+            for m in candidates:
+                j = valid[int(m)]
+                if j <= i:
+                    continue
+                if tol_coord > 0 and not close and gi.distance(geoms[j]) > tol_coord:
+                    continue
+                if tol_coord == 0 and not gi.intersects(geoms[j]):
+                    continue
+                union(i, j)
+
+    groups: Dict[int, List[int]] = {}
+    for i in valid:
+        groups.setdefault(find(i), []).append(i)
+    ordered = sorted(groups.values(), key=lambda idx: (-len(idx), min(idx)))
+
+    components = []
+    labels = np.full(n, -1, dtype=np.int64)
+    for rank, idx in enumerate(ordered, start=1):
+        for i in idx:
+            labels[i] = rank
+        if rank > 10:
+            continue
+        sub = frame.geometry.iloc[idx]
+        area = float(sum(g.area for g in sub)) * (factor ** 2 if factor else 1.0)
+        length = float(sum(g.length for g in sub)) * (factor if factor else 1.0)
+        b = gdf.geometry.iloc[idx].total_bounds
+        components.append({
+            "component": rank,
+            "feature_count": int(len(idx)),
+            "geometry_types": sorted(set(gdf.geometry.iloc[idx].geom_type)),
+            "area_m2": round(area, 2) if factor else None,
+            "length_m": round(length, 2) if factor else None,
+            "bbox": [round(float(v), 3) for v in b],
+        })
+
+    labels_path = None
+    if return_labels:
+        out = gdf.copy()
+        out["component"] = labels
+        labels_path = _save_gdf(out, "components.geojson", path, tol)
+
+    return {
+        "tool": "vec.connected_components",
+        "count": int(len(ordered)),
+        "feature_count": n,
+        "mode": "vector",
+        "tolerance_m": tol,
+        "empty_features": int(n - len(valid)),
+        "components": components,
+        "labels_path": labels_path,
+        "vector_path": path,
+        "units": "metres" if factor else None,
+    }
 
 
 def _metric_frame(gdf, pixel_size_m=None):

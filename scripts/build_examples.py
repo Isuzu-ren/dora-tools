@@ -186,6 +186,47 @@ def _lines_from_geojson(path) -> list[list[tuple]]:
     return out
 
 
+def _components_figure(gdf_path, width: int = 980, height: int = 720) -> np.ndarray:
+    """按 `component` 列给矢量上色：同色即同一连通分量。"""
+    import geopandas as gpd  # noqa: PLC0415
+    import matplotlib  # noqa: PLC0415
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    import colorsys  # noqa: PLC0415
+
+    g = gpd.read_file(gdf_path)
+    comp = g["component"].to_numpy()
+    fig, ax = plt.subplots(figsize=(width / 100.0, height / 100.0), dpi=100)
+    for geom, c in zip(g.geometry, comp):
+        if geom is None or geom.is_empty:
+            continue
+        # 黄金角散色：每个分量一个不同色相，避免 tab20 在 20 个分量后重复
+        hue = (int(c) * 0.61803398875) % 1.0 if c > 0 else 0.0
+        color = "#cccccc" if c <= 0 else colorsys.hls_to_rgb(hue, 0.58, 0.72)
+        parts = [geom] if geom.geom_type == "Polygon" else list(getattr(geom, "geoms", []))
+        if geom.geom_type == "LineString":
+            xs, ys = geom.xy
+            ax.plot(xs, ys, color=color, linewidth=1.5)
+            continue
+        for poly in parts:
+            if poly.geom_type != "Polygon":
+                continue
+            xs, ys = poly.exterior.xy
+            ax.fill(xs, ys, color=color, alpha=0.85, linewidth=0.4, edgecolor="white")
+    b = g.total_bounds
+    ax.set_xlim(b[0], b[2])
+    ax.set_ylim(b[1], b[3])
+    ax.set_aspect("equal")
+    ax.axis("off")
+    fig.tight_layout(pad=0)
+    fig.canvas.draw()
+    out = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
+    plt.close(fig)
+    return out
+
+
 def three_panel(img: np.ndarray, mask: np.ndarray, colors: dict,
                 alpha: float = 0.55) -> np.ndarray:
     """左：输入影像；中：掩膜；右：叠加。文字说明写在文档里，不画在图内。"""
@@ -1611,6 +1652,18 @@ def ex_service_area(F):
                 note=f"可达 {res.get('reachable_nodes')} 个节点 / {res.get('reachable_length_m')} m；"
                      f"凸包 {res.get('hull_area_km2')} km²（上界）。示例图的边长是坐标步数，"
                      "半径因此偏大——真实业务要先确认 `length` 的单位。")
+
+@example("vec.connected_components")
+def ex_components(F):
+    args = {"vector_path": str(F["buildings"]), "tolerance_m": 1.0}
+    res = run_tool(E("vec.connected_components"), **args)
+    fig = _components_figure(res["labels_path"]) if res.get("labels_path") else None
+    return dict(args=args, result=res,
+                figures={"out": fig},
+                inputs=["Tokyo OSM 建筑面 79 个（EPSG:6677，坐标单位为米）"],
+                caption="同色 = 同一个连通分量（1 m 容差）",
+                note=f"79 个面并成 {res.get('count')} 片；tol=0 时是 78 片——只有一对共边。"
+                     "矢量分支按几何接触建图，不是数要素条数。")
 
 @example("vec.voronoi")
 def ex_voronoi(F):
