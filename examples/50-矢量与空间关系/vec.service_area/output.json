@@ -1,0 +1,31 @@
+{
+  "tool": "vec.service_area",
+  "radius_m": 500.0,
+  "radius_px": 2500.0,
+  "pixel_size_m": 0.2,
+  "drop_damaged": true,
+  "origins": [
+    {
+      "origin_index": 0,
+      "input_rc": [
+        -33956,
+        -12520
+      ],
+      "snapped_rc": [
+        -33956,
+        -12520
+      ],
+      "snap_distance_px": 0.0,
+      "snap_failed": false,
+      "reachable_nodes": 44,
+      "reachable_length_m": 23.48
+    }
+  ],
+  "origins_used": 1,
+  "reachable_nodes": 44,
+  "reachable_length_m": 23.48,
+  "hull_area_km2": 0.004082,
+  "hull_note": "凸包上界：路网稀疏时远大于实际沿路覆盖的面积",
+  "service_edges_geojson": "<temp_dir>/service_edges_378bb7.geojson",
+  "service_hull_geojson": "<temp_dir>/service_hull_48d416.geojson"
+}

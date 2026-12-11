@@ -1,0 +1,9 @@
+{
+  "graph_path": "<work>/fixtures/graph_damaged.graphml",
+  "pixel_size_m": 0.2,
+  "top_n": 5,
+  "origin": [
+    -33956,
+    -12520
+  ]
+}

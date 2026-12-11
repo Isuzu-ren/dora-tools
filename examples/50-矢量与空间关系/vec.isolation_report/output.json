@@ -1,0 +1,75 @@
+{
+  "tool": "vec.isolation_report",
+  "nodes_total": 300,
+  "edges_total": 206,
+  "damaged_edges_removed": 10,
+  "components_before": 102,
+  "components_after": 110,
+  "fragmentation_before": 0.8533,
+  "fragmentation_after": 0.8633,
+  "largest_component_nodes_after": 41,
+  "island_count": 8,
+  "islands": [
+    {
+      "rank": 0,
+      "node_count": 2,
+      "edge_count": 1,
+      "length_m": 1.4,
+      "centroid_rc": [
+        -34166.0,
+        -12474.0
+      ],
+      "bbox_rc": [
+        -34167.0,
+        -12548.0,
+        -34165.0,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "rank": 1,
+      "node_count": 2,
+      "edge_count": 1,
+      "length_m": 0.2,
+      "centroid_rc": [
+        -33986.5,
+        -12428.0
+      ],
+      "bbox_rc": [
+        -33996.0,
+        -12456.0,
+        -33977.0,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    {
+      "rank": 2,
+      "node_count": 1,
+      "edge_count": 0,
+      "length_m": 0.0,
+      "centroid_rc": [
+        -34134.0,
+        -12532.0
+      ],
+      "bbox_rc": [
+        -34134.0,
+        -12532.0,
+        -34134.0,
+        "…（共 4 条，此处省略）"
+      ]
+    },
+    "…（共 5 条，此处省略）"
+  ],
+  "island_geojson": "<temp_dir>/isolation_islands_d33b2c.geojson",
+  "pixel_size_m": 0.2,
+  "origin_snap": {
+    "snapped_rc": [
+      -33956,
+      -12520
+    ],
+    "snap_distance_px": 0.0,
+    "snap_failed": false
+  },
+  "origin_reachable_nodes": 41,
+  "origin_unreachable_nodes": 259
+}

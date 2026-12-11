@@ -58,6 +58,15 @@ EXTRA_META = {
     "seg.helicopter": {"relevance": "○", "transfer": "D（业务无关）",
                        "usage": "直升机目标提取，起降点与空中力量核对",
                        "dep": "模型 DPT-isaid"},
+    "vec.isolation_report": {"relevance": "★★★", "transfer": "A",
+                             "usage": "灾后路网断裂诊断：新增孤岛、碎片规模、基地可达性",
+                             "dep": "networkx / geopandas"},
+    "vec.betweenness": {"relevance": "★★★", "transfer": "A",
+                        "usage": "路网关键节点与路段排序（介数），找桥梁、咽喉与值守点",
+                        "dep": "networkx"},
+    "vec.service_area": {"relevance": "★★★", "transfer": "A",
+                         "usage": "沿路网的等距/等时服务区，设施覆盖与盲区评估",
+                         "dep": "networkx / shapely"},
 }
 
 # 功能域（主域唯一）。键为 MCP 工具名，值为域名 key。

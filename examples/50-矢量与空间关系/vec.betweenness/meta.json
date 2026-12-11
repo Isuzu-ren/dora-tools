@@ -1,0 +1,13 @@
+{
+  "tool": "vec.betweenness",
+  "inputs": [
+    "Tokyo OSM 路网（300 节点 / 206 边）"
+  ],
+  "figures": {
+    "out": "out.webp"
+  },
+  "caption": "灰：路网；橙：介数最高的 5 条边",
+  "note": "介数最高的节点是 76 号（度 4，score 0.011829）——路口越「必经」，分数越高。",
+  "status": "real",
+  "wall_time_s": 0.07
+}

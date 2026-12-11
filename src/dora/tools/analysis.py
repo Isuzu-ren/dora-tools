@@ -11,7 +11,7 @@ import warnings
 from typing import Dict, Any, List, Optional, Tuple, Union, Annotated
 
 from ._common import session_temp_dir, short_name as _short_name
-from ._types import ListInt, ListStr, ListFloat, ListDict, ListDictStrInt, DictStrStr
+from ._types import ListInt, ListStr, ListFloat, ListDict, ListDictStrInt, ListListInt, DictStrStr
 
 from pydantic import BeforeValidator
 try:
@@ -4288,6 +4288,511 @@ def vec_repair_min_edges(
             "vec.repair_min_edges", error=str(e),
             graph_path=graph_path, source=source, target=target,
         ))
+
+
+# ============== Road-network analysis (isolation / criticality / service area) ==============
+
+def _pix_to_xy_h(p: Tuple[int, int], img_h) -> Tuple[float, float]:
+    """(row, col) -> GeoJSON-friendly (x, y), flipping rows when the image height is known."""
+    r, c = p
+    return (float(c), float(img_h - 1 - r)) if img_h is not None else (float(c), float(r))
+
+
+def _snap_to_road_node(H: nx.Graph, target_rc, max_snap_px: float):
+    """Snap ``[row, col]`` onto the nearest road and split that edge there.
+
+    Snapping to the nearest *node* would be off by up to half an edge on the long
+    segments that ``vec.build_graph`` produces, so a target that lands mid-edge is
+    inserted as a new node. Nodes win ties, and nodes with no incident edge (an already
+    isolated fragment) are still valid targets — otherwise a cut-off island could not be
+    queried at all. Returns ``(node_id, snapped_rc, distance_px)`` or ``None``.
+    """
+    node_hit = _nearest_graph_node(H, target_rc)
+    edge_hit = None
+    samples, meta = _all_edge_samples(H)
+    if len(samples):
+        tgt = np.asarray(target_rc, dtype=np.float64)
+        d2 = ((samples - tgt) ** 2).sum(axis=1)
+        best = int(np.argmin(d2))
+        dist = float(np.sqrt(d2[best]))
+        if dist <= max_snap_px:
+            u, v, _idx, _dam = meta[best]
+            edge_hit = (u, v, tuple(int(x) for x in samples[best]), dist)
+
+    if node_hit is not None and node_hit[1] <= max_snap_px and (
+            edge_hit is None or node_hit[1] <= edge_hit[3]):
+        nid, dist = node_hit
+        xy = H.nodes[nid].get("xy")
+        return nid, (int(xy[0]), int(xy[1])), dist
+    if edge_hit is not None:
+        u, v, xy, dist = edge_hit
+        return _split_edge_at_pixel(H, u, v, xy), xy, dist
+    return None
+
+
+def _drop_damaged_edges(G: nx.Graph) -> int:
+    """Remove edges flagged ``damaged`` in place; returns how many were removed."""
+    doomed = [(u, v) for u, v, d in G.edges(data=True) if bool(d.get("damaged", False))]
+    G.remove_edges_from(doomed)
+    return len(doomed)
+
+
+def _nearest_graph_node(H: nx.Graph, target_rc):
+    """Nearest graph node to ``[row, col]``: ``(node_id, distance_px)`` or ``None`` when empty."""
+    best_id, best_d = None, None
+    for nid, data in H.nodes(data=True):
+        xy = data.get("xy")
+        if xy is None:
+            continue
+        d = float(np.hypot(xy[0] - target_rc[0], xy[1] - target_rc[1]))
+        if best_d is None or d < best_d:
+            best_id, best_d = nid, d
+    if best_id is None:
+        return None
+    return best_id, best_d
+
+
+def _component_stats(H: nx.Graph, nodes, pixel_size_m: float) -> Dict[str, Any]:
+    sub = H.subgraph(nodes)
+    edges = list(sub.edges(data=True))
+    length_px = float(sum(float(d.get("length", 0.0)) for _u, _v, d in edges))
+    xs = [H.nodes[n]["xy"] for n in nodes if H.nodes[n].get("xy") is not None]
+    if xs:
+        arr = np.asarray(xs, dtype=np.float64)
+        centroid = [float(arr[:, 0].mean()), float(arr[:, 1].mean())]
+        bbox = [float(arr[:, 0].min()), float(arr[:, 1].min()),
+                float(arr[:, 0].max()), float(arr[:, 1].max())]
+    else:
+        centroid, bbox = None, None
+    return {
+        "node_count": int(len(nodes)),
+        "edge_count": int(len(edges)),
+        "length_m": round(length_px * pixel_size_m, 2),
+        "centroid_rc": [round(v, 1) for v in centroid] if centroid else None,
+        "bbox_rc": [round(v, 1) for v in bbox] if bbox else None,
+    }
+
+
+@mcp.tool(name="vec.isolation_report", description='''
+Description:
+Report which parts of a road network get cut off after disaster blockages.
+Removes damaged edges, compares connectivity against the intact network, and lists every
+isolated island with its node count, road length and location. Give `origin` (a depot or
+rescue base) to answer "how much is still reachable from here" instead of "what is largest".
+
+Connectivity is node-based on an undirected graph: two parts that only touch at a damaged
+edge count as separated, which is what a field commander means by "the road is out".
+
+Islands are counted per pre-disaster component, so only fragments *created* by the
+blockages are reported — a graph that was already fragmented (vector road layers often
+are) does not inflate the count with pieces that were never connected.
+
+Parameters:
+- graph_path (str): Path to the .graphml produced by vec.build_graph
+- pixel_size_m (float): Pixel size in metres, for length conversion (default 1.0)
+- origin (list[int], optional): Depot as [row, col]; snapped to the nearest road pixel
+- top_n (int): How many islands to list, largest first (default 10)
+- max_snap_px (int): Snap tolerance for `origin`, in pixels (default 10)
+
+Returns:
+- nodes_total (int): Nodes in the graph
+- edges_total (int): Edges before any removal
+- damaged_edges_removed (int): How many blocked edges were dropped
+- components_before (int): Connected components with all edges present
+- components_after (int): Connected components after removing blocked edges
+- fragmentation_before (float): 1 - largest component's share of nodes, before
+- fragmentation_after (float): Same ratio, after removal
+- largest_component_nodes_after (int): Nodes in the largest surviving component
+- island_count (int): Fragments created by the blockages
+- islands (list): Each fragment's rank, node_count, edge_count, length_m, centroid_rc, bbox_rc
+- origin_reachable_nodes (int): Nodes still reachable from `origin`; only when given
+- origin_unreachable_nodes (int): Nodes cut off from `origin`; only when given
+- origin_snap (dict): snapped_rc, snap_distance_px, snap_failed
+- island_geojson (str|null): Edges of the listed islands, or null when nothing is cut off
+''')
+def vec_isolation_report(graph_path: str,
+                         pixel_size_m: float = 1.0,
+                         origin: Optional[ListInt] = None,
+                         top_n: int = 10,
+                         max_snap_px: int = SNAP_BUFFER_PX) -> str:
+    try:
+        _require_geo_deps("vec.isolation_report")
+        import geopandas as gpd
+        import pandas as pd
+
+        G = _load_graph_graphml(graph_path)
+        if G.number_of_nodes() == 0:
+            raise ValueError("graph has no nodes")
+
+        img_h = G.graph.get("img_h")
+        try:
+            img_h = int(img_h) if img_h is not None else None
+        except (TypeError, ValueError):
+            img_h = None
+
+        G_after = G.copy()
+        dropped = _drop_damaged_edges(G_after)
+
+        comps_before = sorted(nx.connected_components(G), key=len, reverse=True)
+        comps_after = sorted(nx.connected_components(G_after), key=len, reverse=True)
+        n_total = G.number_of_nodes()
+
+        def _frag(comps):
+            if not comps or n_total == 0:
+                return 1.0
+            return round(1.0 - len(comps[0]) / n_total, 4)
+
+        # The largest post-disaster component is treated as the surviving main network.
+        mainland = comps_after[0] if comps_after else set()
+
+        # Only count fragments that the blockages *created*: split each pre-disaster
+        # component and keep the pieces that fell away from its largest remainder. A graph
+        # that is already fragmented (vector road layers often are) would otherwise report
+        # every pre-existing piece as a disaster island.
+        new_islands = []
+        for comp0 in comps_before:
+            parts = sorted(nx.connected_components(G_after.subgraph(comp0)), key=len, reverse=True)
+            if len(parts) > 1:
+                new_islands.extend(parts[1:])
+        new_islands.sort(key=lambda c: (-len(c), min(c)))
+        cut_off = new_islands
+
+        islands = []
+        frames = []
+        for rank, comp in enumerate(cut_off[:max(int(top_n), 0)]):
+            islands.append({"rank": rank, **_component_stats(G_after, comp, pixel_size_m)})
+            g = _graph_edges_to_centerline_gdf(G_after.subgraph(comp))
+            if g is not None and len(g) > 0:
+                g = g.copy()
+                g["island"] = rank
+                g["length_m"] = g["length_px"] * pixel_size_m
+                frames.append(g)
+
+        island_geojson = None
+        if frames:
+            merged = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True),
+                                      geometry="geometry", crs=frames[0].crs)
+            island_geojson = _save_gdf(merged, "isolation_islands.geojson", graph_path, top_n)
+
+        result: Dict[str, Any] = {
+            "tool": "vec.isolation_report",
+            "nodes_total": int(n_total),
+            "edges_total": int(G.number_of_edges()),
+            "damaged_edges_removed": int(dropped),
+            "components_before": int(len(comps_before)),
+            "components_after": int(len(comps_after)),
+            "fragmentation_before": _frag(comps_before),
+            "fragmentation_after": _frag(comps_after),
+            "largest_component_nodes_after": int(len(mainland)),
+            "island_count": int(len(cut_off)),
+            "islands": islands,
+            "island_geojson": island_geojson,
+            "pixel_size_m": float(pixel_size_m),
+        }
+
+        if origin is not None:
+            H = G_after.copy()
+            snapped = _snap_to_road_node(H, tuple(origin), max_snap_px)
+            if snapped is None:
+                result["origin_snap"] = {"snapped_rc": None, "snap_distance_px": None, "snap_failed": True}
+                result["origin_reachable_nodes"] = 0
+                result["origin_unreachable_nodes"] = int(n_total)
+            else:
+                nid, xy, dist = snapped
+                reach = nx.node_connected_component(H, nid)
+                result["origin_snap"] = {
+                    "snapped_rc": [int(xy[0]), int(xy[1])],
+                    "snap_distance_px": round(dist, 2),
+                    "snap_failed": False,
+                }
+                result["origin_reachable_nodes"] = int(len(reach))
+                result["origin_unreachable_nodes"] = int(n_total - len(reach))
+
+        return json.dumps(result, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps(_stub_result("vec.isolation_report", error=str(e), graph_path=graph_path))
+
+
+@mcp.tool(name="vec.betweenness", description='''
+Description:
+Rank nodes and edges of a road network by betweenness centrality: how many shortest paths
+run through them. High scores mark the bridges, chokepoints and junctions whose loss splits
+the network, so this is the "where to guard / where to pre-position" list.
+
+Exact centrality is O(V*E); pass `sample_k` to estimate it on large graphs (Brandes sampling).
+
+Parameters:
+- graph_path (str): Path to the .graphml produced by vec.build_graph
+- top_k (int): How many nodes and edges to return (default 10)
+- weight (str): "length" for metre-equivalent path cost, "none" for hop count (default "length")
+- sample_k (int): Number of source nodes sampled; 0 = exact (default 0)
+- drop_damaged (bool): Exclude edges already marked damaged (default False)
+
+Returns:
+- nodes_total (int): Nodes in the graph
+- edges_total (int): Edges after optional removal of damaged ones
+- weight (str): "length" or "none", echoing the cost used
+- approximate (bool): True when `sample_k` was used
+- sample_k (int): Source nodes sampled; 0 for an exact run
+- top_nodes (list): Each node's id, score, degree and xy_rc
+- top_edges (list): Each edge's u, v, score, length_px, damaged flag and endpoints
+- critical_edges_geojson (str|null): The returned top edges as GeoJSON, for mapping
+''')
+def vec_betweenness(graph_path: str,
+                    top_k: int = 10,
+                    weight: str = "length",
+                    sample_k: int = 0,
+                    drop_damaged: bool = False) -> str:
+    try:
+        _require_geo_deps("vec.betweenness")
+        import geopandas as gpd
+        from shapely.geometry import LineString
+
+        G = _load_graph_graphml(graph_path)
+        if G.number_of_nodes() == 0:
+            raise ValueError("graph has no nodes")
+        if drop_damaged:
+            _drop_damaged_edges(G)
+
+        w = None if str(weight).lower() in ("none", "hop", "unweighted") else "length"
+        k = int(sample_k) if sample_k and int(sample_k) > 0 else None
+        if k is not None and k >= G.number_of_nodes():
+            k = None
+
+        node_bc = nx.betweenness_centrality(G, k=k, normalized=True, weight=w, seed=42)
+        edge_bc = nx.edge_betweenness_centrality(G, k=k, normalized=True, weight=w, seed=42)
+
+        top = max(int(top_k), 0)
+        nodes_sorted = sorted(node_bc.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+        top_nodes = []
+        for nid, score in nodes_sorted:
+            xy = G.nodes[nid].get("xy")
+            top_nodes.append({
+                "node": int(nid),
+                "score": round(float(score), 6),
+                "degree": int(G.degree(nid)),
+                "xy_rc": [int(xy[0]), int(xy[1])] if xy is not None else None,
+            })
+
+        edges_sorted = sorted(edge_bc.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+        img_h = G.graph.get("img_h")
+        try:
+            img_h = int(img_h) if img_h is not None else None
+        except (TypeError, ValueError):
+            img_h = None
+
+        top_edges, rows = [], []
+        for (u, v), score in edges_sorted:
+            data = G.get_edge_data(u, v) or {}
+            xy_u = G.nodes[u].get("xy")
+            xy_v = G.nodes[v].get("xy")
+            top_edges.append({
+                "u": int(u),
+                "v": int(v),
+                "score": round(float(score), 6),
+                "length_px": round(float(data.get("length", 0.0)), 2),
+                "damaged": bool(data.get("damaged", False)),
+                "xy_u": [int(xy_u[0]), int(xy_u[1])] if xy_u is not None else None,
+                "xy_v": [int(xy_v[0]), int(xy_v[1])] if xy_v is not None else None,
+            })
+            pix = data.get("pixels") or []
+            if len(pix) >= 2:
+                rows.append({
+                    "u": int(u),
+                    "v": int(v),
+                    "betweenness": round(float(score), 6),
+                    "geometry": LineString([_pix_to_xy_h(tuple(p), img_h) for p in pix]),
+                })
+
+        critical_geojson = None
+        if rows:
+            gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=None)
+            critical_geojson = _save_gdf(gdf, "critical_edges.geojson", graph_path, top_k, weight, sample_k)
+
+        return json.dumps({
+            "tool": "vec.betweenness",
+            "nodes_total": int(G.number_of_nodes()),
+            "edges_total": int(G.number_of_edges()),
+            "weight": "none" if w is None else "length",
+            "approximate": bool(k is not None),
+            "sample_k": int(k) if k is not None else 0,
+            "top_nodes": top_nodes,
+            "top_edges": top_edges,
+            "critical_edges_geojson": critical_geojson,
+        }, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps(_stub_result("vec.betweenness", error=str(e), graph_path=graph_path))
+
+
+@mcp.tool(name="vec.service_area", description='''
+Description:
+Compute the area reachable from one or more facilities along the road network within a
+distance budget (an isochrone-style service area). Damaged edges are excluded by default,
+so the result reflects the post-disaster network rather than the pre-disaster map.
+
+Reach is measured along the road centreline, not as a straight-line buffer. An edge that
+is only partly inside the budget contributes its in-budget share, linearly interpolated.
+
+Parameters:
+- graph_path (str): Path to the .graphml produced by vec.build_graph
+- origins (list[list[int]]): Facilities as [row, col]; each is snapped to the nearest road junction
+- radius_m (float): Travel budget in metres (default 1000)
+- pixel_size_m (float): Pixel size in metres (default 1.0)
+- drop_damaged (bool): Exclude damaged edges (default True)
+- max_snap_px (int): Snap tolerance in pixels (default 10)
+- hull (bool): Also write a convex hull of the reachable roads (default True)
+
+Returns:
+- radius_m (float): Travel budget echoed back
+- radius_px (float): The same budget converted to pixels
+- pixel_size_m (float): Pixel size used for the conversion
+- drop_damaged (bool): Whether damaged edges were excluded
+- origins (list): Per-origin input_rc, snapped_rc, snap_distance_px, snap_failed, reachable_nodes, reachable_length_m
+- origins_used (int): Origins that snapped successfully
+- reachable_nodes (int): Union of reachable nodes over all origins
+- reachable_length_m (float): Road length reachable across all origins
+- hull_area_km2 (float|null): Convex hull area; an upper bound, not the true served area
+- hull_note (str): Reminder that the hull overestimates coverage
+- service_edges_geojson (str|null): Fully reachable edges
+- service_hull_geojson (str|null): Hull polygon
+''')
+def vec_service_area(graph_path: str,
+                     origins: ListListInt,
+                     radius_m: float = 1000.0,
+                     pixel_size_m: float = 1.0,
+                     drop_damaged: bool = True,
+                     max_snap_px: int = SNAP_BUFFER_PX,
+                     hull: bool = True) -> str:
+    try:
+        _require_geo_deps("vec.service_area")
+        import geopandas as gpd
+        from shapely.geometry import LineString, MultiPoint
+
+        if not origins:
+            raise ValueError("origins is empty")
+        if pixel_size_m <= 0:
+            raise ValueError("pixel_size_m must be positive")
+        if radius_m <= 0:
+            raise ValueError("radius_m must be positive")
+
+        G = _load_graph_graphml(graph_path)
+        if G.number_of_nodes() == 0:
+            raise ValueError("graph has no nodes")
+        if drop_damaged:
+            _drop_damaged_edges(G)
+
+        img_h = G.graph.get("img_h")
+        try:
+            img_h = int(img_h) if img_h is not None else None
+        except (TypeError, ValueError):
+            img_h = None
+
+        radius_px = float(radius_m) / float(pixel_size_m)
+        # edge key -> longest in-budget contribution seen across origins (pixel units)
+        contrib: Dict[Tuple[int, int], float] = {}
+        seen_edges: set = set()
+        edge_rows = []
+        reach_nodes: set = set()
+        per_origin = []
+
+        for idx, origin in enumerate(origins):
+            if len(origin) != 2:
+                raise ValueError(f"origins[{idx}] must be [row, col]")
+            # Snap to the nearest junction/endpoint. Splitting the edge would give a more
+            # exact start but reshuffles node ids per origin, which breaks the union across
+            # facilities; the snap distance is reported so the error is visible.
+            snapped = _nearest_graph_node(G, (int(origin[0]), int(origin[1])))
+            if snapped is None:
+                per_origin.append({"origin_index": idx, "input_rc": [int(origin[0]), int(origin[1])],
+                                   "snapped_rc": None, "snap_distance_px": None,
+                                   "snap_failed": True, "reachable_nodes": 0,
+                                   "reachable_length_m": 0.0})
+                continue
+            nid, dist_px = snapped
+            if dist_px > max_snap_px:
+                per_origin.append({"origin_index": idx, "input_rc": [int(origin[0]), int(origin[1])],
+                                   "snapped_rc": None, "snap_distance_px": round(dist_px, 2),
+                                   "snap_failed": True, "reachable_nodes": 0,
+                                   "reachable_length_m": 0.0})
+                continue
+            xy = G.nodes[nid]["xy"]
+            dist = nx.single_source_dijkstra_path_length(G, nid, cutoff=radius_px, weight="length")
+            reach_nodes.update(dist.keys())
+
+            origin_len_px = 0.0
+            for u, v, d in G.edges(data=True):
+                elen = float(d.get("length", 0.0))
+                key = (int(u), int(v)) if u <= v else (int(v), int(u))
+                lu, lv = dist.get(u), dist.get(v)
+                if lu is not None and lv is not None:
+                    contrib[key] = max(contrib.get(key, 0.0), elen)
+                    origin_len_px += elen
+                    if key not in seen_edges:
+                        seen_edges.add(key)
+                        pix = d.get("pixels") or []
+                        if len(pix) >= 2:
+                            edge_rows.append({
+                                "origin_index": idx,
+                                "length_px": elen,
+                                "length_m": elen * pixel_size_m,
+                                "geometry": LineString([_pix_to_xy_h(tuple(p), img_h) for p in pix]),
+                            })
+                elif lu is not None or lv is not None:
+                    base = lu if lu is not None else lv
+                    part = min(elen, max(0.0, radius_px - float(base)))
+                    if part > 0:
+                        contrib[key] = max(contrib.get(key, 0.0), part)
+                        origin_len_px += part
+
+            per_origin.append({
+                "origin_index": idx,
+                "input_rc": [int(origin[0]), int(origin[1])],
+                "snapped_rc": [int(xy[0]), int(xy[1])],
+                "snap_distance_px": round(dist_px, 2),
+                "snap_failed": False,
+                "reachable_nodes": int(len(dist)),
+                "reachable_length_m": round(origin_len_px * pixel_size_m, 2),
+            })
+
+        total_len_px = float(sum(contrib.values()))
+
+        service_edges_geojson = None
+        if edge_rows:
+            gdf = gpd.GeoDataFrame(edge_rows, geometry="geometry", crs=None)
+            service_edges_geojson = _save_gdf(gdf, "service_edges.geojson", graph_path,
+                                              str(origins), radius_m, drop_damaged)
+
+        hull_area_km2 = None
+        service_hull_geojson = None
+        if hull and edge_rows:
+            pts = []
+            for row in edge_rows:
+                pts.extend(list(row["geometry"].coords))
+            if len(pts) >= 3:
+                poly = MultiPoint(pts).convex_hull
+                hull_area_km2 = round(float(poly.area) * float(pixel_size_m) ** 2 / 1e6, 6)
+                if poly.geom_type == "Polygon":
+                    hgdf = gpd.GeoDataFrame([{"origins": int(len(origins))}], geometry=[poly], crs=None)
+                    service_hull_geojson = _save_gdf(hgdf, "service_hull.geojson", graph_path,
+                                                     str(origins), radius_m)
+
+        return json.dumps({
+            "tool": "vec.service_area",
+            "radius_m": float(radius_m),
+            "radius_px": round(radius_px, 2),
+            "pixel_size_m": float(pixel_size_m),
+            "drop_damaged": bool(drop_damaged),
+            "origins": per_origin,
+            "origins_used": int(sum(1 for o in per_origin if not o["snap_failed"])),
+            "reachable_nodes": int(len(reach_nodes)),
+            "reachable_length_m": round(total_len_px * pixel_size_m, 2),
+            "hull_area_km2": hull_area_km2,
+            "hull_note": "凸包上界：路网稀疏时远大于实际沿路覆盖的面积",
+            "service_edges_geojson": service_edges_geojson,
+            "service_hull_geojson": service_hull_geojson,
+        }, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps(_stub_result("vec.service_area", error=str(e), graph_path=graph_path))
 
 
 # ============== MCP entry point ==============

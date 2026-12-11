@@ -1,6 +1,6 @@
-# 119 件工具总表
+# 122 件工具总表
 
-其中上游 DORA 108 件，本仓库新增 11 件（标 ★）。
+其中上游 DORA 108 件，本仓库新增 14 件（标 ★）。
 按功能域排序。完整字段见 `index/tools.json`，可交互版本见 `index/index.html`。
 
 | # | 域 | 工具 | 相关性 | 可迁移性 | 用途 |
@@ -97,30 +97,33 @@
 | 90 | 30-地形与地表变化 | [`seg.landslide_bitemporal`](../docs/30-地形与地表变化/seg.landslide_bitemporal.md) | ★★★ | B（未实测） | 无 DEM 时的替代路径 |
 | 91 | 30-地形与地表变化 | [`seg.landslide_ms`](../docs/30-地形与地表变化/seg.landslide_ms.md) | ★★★ | C（14 波段归一化） | 地形地貌变化主力；必须 14 波段 |
 | 92 | 30-地形与地表变化 | [`seg.vegetation`](../docs/30-地形与地表变化/seg.vegetation.md) | ★★★ | B（仅单期） | 旱情：植被覆盖变化、受旱耕地识别 |
-| 93 | 50-矢量与空间关系 | [`vec.buffer`](../docs/50-矢量与空间关系/vec.buffer.md) | ★★★ | A | 河道缓冲带、溃堤影响带、河岸带 |
-| 94 | 50-矢量与空间关系 | [`vec.build_graph`](../docs/50-矢量与空间关系/vec.build_graph.md) | ★★ | A | 通行能力建模 |
-| 95 | 50-矢量与空间关系 | [`vec.centroid`](../docs/50-矢量与空间关系/vec.centroid.md) | ★★ | A | 灾情中心点 |
-| 96 | 50-矢量与空间关系 | [`vec.clip`](../docs/50-矢量与空间关系/vec.clip.md) | ★★ | A | 裁到流域/行政区边界 |
-| 97 | 50-矢量与空间关系 | [`vec.connected_components`](../docs/50-矢量与空间关系/vec.connected_components.md) | ★★ | A | 数淹没片数、损毁建筑栋数 |
-| 98 | 50-矢量与空间关系 | [`vec.convex_hull`](../docs/50-矢量与空间关系/vec.convex_hull.md) | ★★ | A | 灾害影响范围包络 |
-| 99 | 50-矢量与空间关系 | [`vec.dissolve`](../docs/50-矢量与空间关系/vec.dissolve.md) | ★★★ | A | 把破碎淹没斑块合成连片淹没区 |
-| 100 | 50-矢量与空间关系 | [`vec.filter_by_area`](../docs/50-矢量与空间关系/vec.filter_by_area.md) | ★★★ | A | 去掉掩膜噪点，几乎每步都用 |
-| 101 | 50-矢量与空间关系 | [`vec.filter_by_attribute`](../docs/50-矢量与空间关系/vec.filter_by_attribute.md) | ★★ | A | 按地类/行政区代码筛选 |
-| 102 | 50-矢量与空间关系 | [`vec.filter_by_distance`](../docs/50-矢量与空间关系/vec.filter_by_distance.md) | ★★ | A | 以水库/险工段为中心的影响范围筛选 |
-| 103 | 50-矢量与空间关系 | [`vec.graph_shortest_path`](../docs/50-矢量与空间关系/vec.graph_shortest_path.md) | ★★ | A | 抢险/撤离路径规划 |
-| 104 | 50-矢量与空间关系 | [`vec.intersect`](../docs/50-矢量与空间关系/vec.intersect.md) | ★★★ | A | 淹没范围 ∩ 耕地/居民地/行政区 |
-| 105 | 50-矢量与空间关系 | [`vec.kbuffer`](../docs/50-矢量与空间关系/vec.kbuffer.md) | ★★ | A | 分级影响区（100/500/1000 m） |
-| 106 | 50-矢量与空间关系 | [`vec.length`](../docs/50-矢量与空间关系/vec.length.md) | ★★ | A | 河道长度、道路淹没长度 |
-| 107 | 50-矢量与空间关系 | [`vec.max_polygon`](../docs/50-矢量与空间关系/vec.max_polygon.md) | ★★ | A | 找主淹没区/最大灾区 |
-| 108 | 50-矢量与空间关系 | [`vec.nearest`](../docs/50-矢量与空间关系/vec.nearest.md) | ★★ | A | 受灾点最近的安置点/物资库 |
-| 109 | 50-矢量与空间关系 | [`vec.perimeter`](../docs/50-矢量与空间关系/vec.perimeter.md) | ★★ | A | 水域岸线长度 |
-| 110 | 50-矢量与空间关系 | [`vec.pixel_to_world`](../docs/50-矢量与空间关系/vec.pixel_to_world.md) | ★★ | A | 把图上位置转成可上报的坐标 |
-| 111 | 50-矢量与空间关系 | [`vec.point_in_polygon`](../docs/50-矢量与空间关系/vec.point_in_polygon.md) | ★★★ | A | 站点/村庄是否位于淹没区或风险区 |
-| 112 | 50-矢量与空间关系 | [`vec.raster_stats`](../docs/50-矢量与空间关系/vec.raster_stats.md) | ★★★ | A | 流域内平均降水、行政区平均 LST、耕地平均 NDVI |
-| 113 | 50-矢量与空间关系 | [`vec.repair_min_edges`](../docs/50-矢量与空间关系/vec.repair_min_edges.md) | ★★ | A | 单条路径的抢通清单（非全局最小连通修复） |
-| 114 | 50-矢量与空间关系 | [`vec.road_centerline_extraction`](../docs/50-矢量与空间关系/vec.road_centerline_extraction.md) | ★★ | A | 路网骨架，用于通行分析 |
-| 115 | 50-矢量与空间关系 | [`vec.simplify`](../docs/50-矢量与空间关系/vec.simplify.md) | ★★ | A | 矢量过大时压缩，便于发布 |
-| 116 | 50-矢量与空间关系 | [`vec.voronoi`](../docs/50-矢量与空间关系/vec.voronoi.md) | ★ | A | 物资投放点/水文站服务范围 |
-| 117 | 10-水体与淹没 | [`seg.flood`](../docs/10-水体与淹没/seg.flood.md) | ★★★ | C（跨分辨率失效） | 洪水淹没范围主入口；两次水体推理再相减 |
-| 118 | 10-水体与淹没 | [`seg.reservoir`](../docs/10-水体与淹没/seg.reservoir.md) | ★★★ | C（14 波段归一化） | 干旱核心：水域面积萎缩监测；需 14 波段输入 |
-| 119 | 10-水体与淹没 | [`seg.water_aerial`](../docs/10-水体与淹没/seg.water_aerial.md) | ★★★ | C（0.03 m 航拍） | 应急航拍精细淹没边界 |
+| 93 | 50-矢量与空间关系 | [`vec.betweenness`](../docs/50-矢量与空间关系/vec.betweenness.md) ★ | ★★★ | A | 路网关键节点与路段排序（介数），找桥梁、咽喉与值守点 |
+| 94 | 50-矢量与空间关系 | [`vec.buffer`](../docs/50-矢量与空间关系/vec.buffer.md) | ★★★ | A | 河道缓冲带、溃堤影响带、河岸带 |
+| 95 | 50-矢量与空间关系 | [`vec.build_graph`](../docs/50-矢量与空间关系/vec.build_graph.md) | ★★ | A | 通行能力建模 |
+| 96 | 50-矢量与空间关系 | [`vec.centroid`](../docs/50-矢量与空间关系/vec.centroid.md) | ★★ | A | 灾情中心点 |
+| 97 | 50-矢量与空间关系 | [`vec.clip`](../docs/50-矢量与空间关系/vec.clip.md) | ★★ | A | 裁到流域/行政区边界 |
+| 98 | 50-矢量与空间关系 | [`vec.connected_components`](../docs/50-矢量与空间关系/vec.connected_components.md) | ★★ | A | 数淹没片数、损毁建筑栋数 |
+| 99 | 50-矢量与空间关系 | [`vec.convex_hull`](../docs/50-矢量与空间关系/vec.convex_hull.md) | ★★ | A | 灾害影响范围包络 |
+| 100 | 50-矢量与空间关系 | [`vec.dissolve`](../docs/50-矢量与空间关系/vec.dissolve.md) | ★★★ | A | 把破碎淹没斑块合成连片淹没区 |
+| 101 | 50-矢量与空间关系 | [`vec.filter_by_area`](../docs/50-矢量与空间关系/vec.filter_by_area.md) | ★★★ | A | 去掉掩膜噪点，几乎每步都用 |
+| 102 | 50-矢量与空间关系 | [`vec.filter_by_attribute`](../docs/50-矢量与空间关系/vec.filter_by_attribute.md) | ★★ | A | 按地类/行政区代码筛选 |
+| 103 | 50-矢量与空间关系 | [`vec.filter_by_distance`](../docs/50-矢量与空间关系/vec.filter_by_distance.md) | ★★ | A | 以水库/险工段为中心的影响范围筛选 |
+| 104 | 50-矢量与空间关系 | [`vec.graph_shortest_path`](../docs/50-矢量与空间关系/vec.graph_shortest_path.md) | ★★ | A | 抢险/撤离路径规划 |
+| 105 | 50-矢量与空间关系 | [`vec.intersect`](../docs/50-矢量与空间关系/vec.intersect.md) | ★★★ | A | 淹没范围 ∩ 耕地/居民地/行政区 |
+| 106 | 50-矢量与空间关系 | [`vec.isolation_report`](../docs/50-矢量与空间关系/vec.isolation_report.md) ★ | ★★★ | A | 灾后路网断裂诊断：新增孤岛、碎片规模、基地可达性 |
+| 107 | 50-矢量与空间关系 | [`vec.kbuffer`](../docs/50-矢量与空间关系/vec.kbuffer.md) | ★★ | A | 分级影响区（100/500/1000 m） |
+| 108 | 50-矢量与空间关系 | [`vec.length`](../docs/50-矢量与空间关系/vec.length.md) | ★★ | A | 河道长度、道路淹没长度 |
+| 109 | 50-矢量与空间关系 | [`vec.max_polygon`](../docs/50-矢量与空间关系/vec.max_polygon.md) | ★★ | A | 找主淹没区/最大灾区 |
+| 110 | 50-矢量与空间关系 | [`vec.nearest`](../docs/50-矢量与空间关系/vec.nearest.md) | ★★ | A | 受灾点最近的安置点/物资库 |
+| 111 | 50-矢量与空间关系 | [`vec.perimeter`](../docs/50-矢量与空间关系/vec.perimeter.md) | ★★ | A | 水域岸线长度 |
+| 112 | 50-矢量与空间关系 | [`vec.pixel_to_world`](../docs/50-矢量与空间关系/vec.pixel_to_world.md) | ★★ | A | 把图上位置转成可上报的坐标 |
+| 113 | 50-矢量与空间关系 | [`vec.point_in_polygon`](../docs/50-矢量与空间关系/vec.point_in_polygon.md) | ★★★ | A | 站点/村庄是否位于淹没区或风险区 |
+| 114 | 50-矢量与空间关系 | [`vec.raster_stats`](../docs/50-矢量与空间关系/vec.raster_stats.md) | ★★★ | A | 流域内平均降水、行政区平均 LST、耕地平均 NDVI |
+| 115 | 50-矢量与空间关系 | [`vec.repair_min_edges`](../docs/50-矢量与空间关系/vec.repair_min_edges.md) | ★★ | A | 单条路径的抢通清单（非全局最小连通修复） |
+| 116 | 50-矢量与空间关系 | [`vec.road_centerline_extraction`](../docs/50-矢量与空间关系/vec.road_centerline_extraction.md) | ★★ | A | 路网骨架，用于通行分析 |
+| 117 | 50-矢量与空间关系 | [`vec.service_area`](../docs/50-矢量与空间关系/vec.service_area.md) ★ | ★★★ | A | 沿路网的等距/等时服务区，设施覆盖与盲区评估 |
+| 118 | 50-矢量与空间关系 | [`vec.simplify`](../docs/50-矢量与空间关系/vec.simplify.md) | ★★ | A | 矢量过大时压缩，便于发布 |
+| 119 | 50-矢量与空间关系 | [`vec.voronoi`](../docs/50-矢量与空间关系/vec.voronoi.md) | ★ | A | 物资投放点/水文站服务范围 |
+| 120 | 10-水体与淹没 | [`seg.flood`](../docs/10-水体与淹没/seg.flood.md) | ★★★ | C（跨分辨率失效） | 洪水淹没范围主入口；两次水体推理再相减 |
+| 121 | 10-水体与淹没 | [`seg.reservoir`](../docs/10-水体与淹没/seg.reservoir.md) | ★★★ | C（14 波段归一化） | 干旱核心：水域面积萎缩监测；需 14 波段输入 |
+| 122 | 10-水体与淹没 | [`seg.water_aerial`](../docs/10-水体与淹没/seg.water_aerial.md) | ★★★ | C（0.03 m 航拍） | 应急航拍精细淹没边界 |

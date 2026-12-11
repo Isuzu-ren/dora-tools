@@ -1,25 +1,30 @@
 # 50-矢量与空间关系
 
-24 件，全库最大的一域，全部无权重。按用途分三组：
+27 件，全库最大的一域，全部无权重。按用途分四组：
 
 - **叠加与筛选**：`vec.intersect`、`vec.buffer`、`vec.clip`、`vec.filter_by_*`
 - **几何后处理**：`vec.dissolve`、`vec.simplify`、`vec.centroid`、`vec.convex_hull`、`vec.max_polygon`
-- **路网**：`vec.road_centerline_extraction` → `vec.build_graph` → `vec.graph_shortest_path`，
-  外加 `vec.repair_min_edges`（给定起终点的抢通清单）
+- **路网**：`vec.road_centerline_extraction` → `vec.build_graph` 起图，再接 `vec.graph_shortest_path`
+  （两点最短路）、`vec.repair_min_edges`（抢通清单）、`vec.isolation_report`（灾后新增孤岛与基地可达性）、
+  `vec.betweenness`（桥梁/咽喉排序）、`vec.service_area`（沿路的等距服务区）
+- **栅格与坐标互转**：`vec.raster_stats`（分区统计）、`vec.pixel_to_world`（行列号转坐标）
 
 预警平台里被调用最频繁的是 `vec.raster_stats`（分区统计）：把栅格按行政区/流域/灌区汇总，
 「XX 县平均降雨多少、多少亩受旱」这类问法绝大多数由它一件支撑。
 
-## 工具速查（24 件）
+## 工具速查（27 件）
 
 | 工具 | 相关性 | 可迁移性 | 用途 |
 |---|---|---|---|
+| [`vec.betweenness`](vec.betweenness.md) | ★★★ | A | 路网关键节点与路段排序（介数），找桥梁、咽喉与值守点 |
 | [`vec.buffer`](vec.buffer.md) | ★★★ | A | 河道缓冲带、溃堤影响带、河岸带 |
 | [`vec.dissolve`](vec.dissolve.md) | ★★★ | A | 把破碎淹没斑块合成连片淹没区 |
 | [`vec.filter_by_area`](vec.filter_by_area.md) | ★★★ | A | 去掉掩膜噪点，几乎每步都用 |
 | [`vec.intersect`](vec.intersect.md) | ★★★ | A | 淹没范围 ∩ 耕地/居民地/行政区 |
+| [`vec.isolation_report`](vec.isolation_report.md) | ★★★ | A | 灾后路网断裂诊断：新增孤岛、碎片规模、基地可达性 |
 | [`vec.point_in_polygon`](vec.point_in_polygon.md) | ★★★ | A | 站点/村庄是否位于淹没区或风险区 |
 | [`vec.raster_stats`](vec.raster_stats.md) | ★★★ | A | 流域内平均降水、行政区平均 LST、耕地平均 NDVI |
+| [`vec.service_area`](vec.service_area.md) | ★★★ | A | 沿路网的等距/等时服务区，设施覆盖与盲区评估 |
 | [`vec.build_graph`](vec.build_graph.md) | ★★ | A | 通行能力建模 |
 | [`vec.centroid`](vec.centroid.md) | ★★ | A | 灾情中心点 |
 | [`vec.clip`](vec.clip.md) | ★★ | A | 裁到流域/行政区边界 |

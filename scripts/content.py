@@ -53,12 +53,14 @@ DOMAIN_INTRO = {
 上线时「从掩膜到结论」这条尾巴——面积换算、分区统计、投影统一、出图前的矢量化——主要由本域
 加矢量域承担。注意 `ras.diff` 与 `ras.focal_stats` 虽常用于地形，但对任意栅格通用，因此归在本域。""",
 
-    "vector": """24 件，全库最大的一域，全部无权重。按用途分三组：
+    "vector": """27 件，全库最大的一域，全部无权重。按用途分四组：
 
 - **叠加与筛选**：`vec.intersect`、`vec.buffer`、`vec.clip`、`vec.filter_by_*`
 - **几何后处理**：`vec.dissolve`、`vec.simplify`、`vec.centroid`、`vec.convex_hull`、`vec.max_polygon`
-- **路网**：`vec.road_centerline_extraction` → `vec.build_graph` → `vec.graph_shortest_path`，
-  外加 `vec.repair_min_edges`（给定起终点的抢通清单）
+- **路网**：`vec.road_centerline_extraction` → `vec.build_graph` 起图，再接 `vec.graph_shortest_path`
+  （两点最短路）、`vec.repair_min_edges`（抢通清单）、`vec.isolation_report`（灾后新增孤岛与基地可达性）、
+  `vec.betweenness`（桥梁/咽喉排序）、`vec.service_area`（沿路的等距服务区）
+- **栅格与坐标互转**：`vec.raster_stats`（分区统计）、`vec.pixel_to_world`（行列号转坐标）
 
 预警平台里被调用最频繁的是 `vec.raster_stats`（分区统计）：把栅格按行政区/流域/灌区汇总，
 「XX 县平均降雨多少、多少亩受旱」这类问法绝大多数由它一件支撑。""",
@@ -205,6 +207,12 @@ PARAM_HINTS = {
     "value": "属性取值",
     "operator": "比较运算符",
     "top_k": "取前 k 个",
+    "origin": "救援基地/指挥部坐标 `[行, 列]`，会吸附到最近的路网",
+    "origins": "设施坐标列表 `[[行, 列], ...]`，每个都会吸附到最近的路口",
+    "sample_k": "采样源点数；>0 时用近似介数，结果标记 `approximate`",
+    "drop_damaged": "是否剔除已标记受损的边",
+    "max_snap_px": "吸附容差（像素），超出即判吸附失败",
+    "hull": "是否输出可达路网的凸包（面积是上界）",
     "n": "数量或网格边长",
     "grid_size": "网格边长（格数）",
     "image_list": "影像路径列表",
@@ -519,10 +527,47 @@ NOTES = {
                     "`damaged` 的边列出来。**不是**「用最少的边把整个路网连通」——全局最小连通修复是"
                     "另一个问题（近似解是指定生成树/斯坦纳树），本工具没有做。",
         "pitfall": "起终点省略时会自动取「最大连通分量里编号最小的点」和「距它最远的点」，这时结果"
-                   "只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，得先移除受损边再看"
-                   "连通分量，那是另一件事。",
+                   "只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，用"
+                   "`vec.isolation_report`（它移除受损边后按分量报告）。",
         "tip": "溃堤、断路场景下把起终点设成「指挥部 → 受灾点」，返回的 `repair_edges` 就是要抢通的路段清单。",
         "related": ["vec.build_graph", "vec.graph_shortest_path", "vec.connected_components"],
+    },
+    "vec.isolation_report": {
+        "boundary": "只报告**因断路新增**的碎片：把每个灾前分量拆开，最大块之外的部分才算孤岛。"
+                    "输入图本身不连通（矢量路网常见，实测示例图 300 节点有 102 个分量）时 `islands` 为空是"
+                    "正常的——此时看 `components_before/after` 与 `fragmentation` 更有用。"
+                    "连通性只看拓扑、不看绕行距离：断一座桥后要绕 30 km 的两岸仍算两个孤岛，这是有意的。",
+        "pitfall": "`fragmentation` 是**节点口径**（1 − 最大分量节点数 / 总节点数）。节点在路口密集、"
+                   "在长直路段稀疏，所以它不等于面积或人口占比。要换算成「多少人被隔离」，得把孤岛"
+                   "GeoJSON 叠人口或居民点（`vec.intersect` + `poi.*`）。",
+        "tip": "给 `origin`（指挥部/仓库）时返回「从这里还能到多少节点」，比「最大碎片是谁」更接近"
+               "实际调度问题。实测 300 节点 / 206 边的矢量路网：无损伤 0.02 s、切断 5% 的边 0.05 s"
+               "（报出 8 个新增孤岛）。",
+        "related": ["vec.repair_min_edges", "vec.betweenness", "vec.service_area", "vec.intersect"],
+    },
+    "vec.betweenness": {
+        "boundary": "介数衡量的是**最短路径经过它的次数**，不是「这条路多重要」的全部。一条绕得很远的"
+                    "备用路介数可能很低，灾时却是唯一通道——要和 `vec.isolation_report` 一起看："
+                    "先看断开后是否新增孤岛，再看介数排序。",
+        "pitfall": "`weight=\"length\"` 按边长加权，而边长的单位取决于图的来源：从影像骨架建的图是"
+                   "**像素**，从矢量路网建的图是**坐标单位**。排序通常一致，但归一化后的数值不可跨"
+                   "数据集比较。",
+        "tip": "精确介数 O(V·E)：300 节点 / 206 边 0.16 s。上万节点要用 `sample_k`（如 200）近似，"
+               "返回 `approximate: true` 时只用于排序、不要报绝对值。桥上设防、物资前置点、通信中继"
+               "都按这个排序挑。",
+        "related": ["vec.isolation_report", "vec.repair_min_edges", "vec.build_graph", "vec.graph_shortest_path"],
+    },
+    "vec.service_area": {
+        "boundary": "距离沿**路网中心线**算，不是直线缓冲。**不区分方向与通行能力**：单行道、限重桥、"
+                    "拥堵都不建模，`radius_m` 是「沿路走多远」，不是「开车几分钟」。要做等时圈，先按"
+                    "路段限速把 `length` 换成时间再调。",
+        "pitfall": "`origins` 吸附到最近的**路口/端点**而不是边中点（多设施合并需要稳定的节点编号），"
+                   "`snap_distance_px` 就是这次吸附的偏差，超过 `max_snap_px` 判失败。`hull_area_km2` 是"
+                   "凸包，**是上界不是覆盖面积**——路网放射状时能差好几倍。",
+        "tip": "跨界的边按剩余预算线性折算（走 60% 就计 60%），所以 `reachable_length_m` 是连续值、"
+               "不是整边之和；多设施时 `reachable_nodes` 取并集、边长取每条边的最大贡献，不重复计。"
+               "实测 300 节点图 0.03–0.04 s。",
+        "related": ["vec.isolation_report", "vec.graph_shortest_path", "vec.buffer", "poi.filter_by_damage"],
     },
     "vec.connected_components": {
         "boundary": "**只对栅格输入真的数连通块**（8 连通标号）。矢量输入时直接返回要素条数 `len(gdf)`，"
@@ -638,6 +683,11 @@ PLAIN = {
     "vec.road_centerline_extraction": "从道路范围图里抽出一条条中心线，把「一片路面」变成「可以走的线」。",
     "vec.build_graph": "把路网变成一张图（节点加连接线），之后才能算「从 A 到 B 怎么走」。",
     "vec.graph_shortest_path": "在路网上找最短或最快的一条路。抢险车怎么开、群众往哪撤，靠它规划。",
+    "vec.isolation_report": "灾后把断掉的路从路网里去掉，看哪些地方跟主路网分开了：分成几块、每块多大、"
+                            "在什么位置。给一个指挥部坐标，还能算「从这里还能开到哪些地方」。",
+    "vec.betweenness": "给路网里每个路口和路段打分，分数越高说明越多条路线要经过它——也就是桥、咽喉、"
+                       "必经之路，用来决定先守哪里、物资放哪里。",
+    "vec.service_area": "从一个仓库或救援点出发，沿路走 N 米能覆盖到哪些路，画出服务范围，看哪里是盲区。",
     "vec.length": "量线有多长。河道多长、被淹的路段多长，都是它算。",
     "vec.perimeter": "量面一圈有多长。水域岸线多长、淹没区边界多曲折，用它。",
     "vec.filter_by_attribute": "按属性表里的字段筛要素，比如只看「耕地」，或只看某个县。",
@@ -825,7 +875,7 @@ QUICKSTART = """# 快速开始
 
 ## 这个仓库是什么
 
-DORA 工具库的**可读版**：108 件上游 MCP 工具 + 11 件本地新增工具（共 119 件），按功能域重新组织的中文说明，配套一份与上游逐字一致的代码副本。
+DORA 工具库的**可读版**：108 件上游 MCP 工具 + 14 件本地新增工具（共 122 件），按功能域重新组织的中文说明，配套一份与上游逐字一致的代码副本。
 
 - 代码：`src/dora/tools/`，与上游 1:1，可直接 `import`
 - 文档：`docs/`，每域一个 README（速查表）+ 每工具一页（详情）
@@ -874,19 +924,20 @@ json.loads(ras_area("mask.png", pixel_size_m=10.0))          # 面积（平方�
 
 OVERVIEW_MD = """# 工具全景
 
-## 119 件，两种切法
+## 122 件，两种切法
 
 同一批工具可以用两种视角看。**上游按 MCP 服务切**（部署视角，一个服务一个进程）；
 **本仓库按功能域切**（使用视角，找工具时按「我要干什么」找）。
 
-其中 **108 件来自上游 DORA**，**11 件是本仓库新增的**：8 件地形派生（`ras.terrain`、`ras.geomorphons`、`ras.flow`、
+其中 **108 件来自上游 DORA**，**14 件是本仓库新增的**：8 件地形派生（`ras.terrain`、`ras.geomorphons`、`ras.flow`、
 `ras.catchment`、`ras.river_network`、`ras.hand`、`ras.wetness`、`ras.contour`）单独一个 `terrain` 服务，
-另加 `ras.index`（栅格域）、`seg.landcover` 与 `seg.helicopter`（沿用上游的 perception 服务）。
+另加 `ras.index`（栅格域）、`seg.landcover` 与 `seg.helicopter`（沿用上游的 perception 服务）、
+以及路网三件 `vec.isolation_report` / `vec.betweenness` / `vec.service_area`（矢量域）。
 
 | MCP 服务 | 件数 | 启动命令 | 对应源码 |
 |---|---:|---|---|
 | Perception | 33 | `python -m dora.tools.perception` | `src/dora/tools/perception.py` |
-| Analysis | 41 | `python -m dora.tools.analysis` | `src/dora/tools/analysis.py` |
+| Analysis | 44 | `python -m dora.tools.analysis` | `src/dora/tools/analysis.py` |
 | Calculate | 15 | `python -m dora.tools.calculate` | `src/dora/tools/calculate.py` |
 | Vis | 11 | `python -m dora.tools.vis` | `src/dora/tools/vis.py` |
 | POI | 8 | `python -m dora.tools.poi` | `src/dora/tools/poi.py` |
@@ -897,7 +948,7 @@ OVERVIEW_MD = """# 工具全景
 
 | 级别 | 件数 | 判据 |
 |---|---:|---|
-| ★★★ 高度相关 | 45 | 业务链上会直接调用，不接就少一块能力 |
+| ★★★ 高度相关 | 48 | 业务链上会直接调用，不接就少一块能力 |
 | ★★ 可能相关 | 53 | 与题材无关但流程必需：统计、几何、制图、编排 |
 | ★ 弱相关 | 10 | 只在特定子场景出现 |
 | ○ 基本无关 | 11 | 与本项目无交集 |
@@ -906,14 +957,14 @@ OVERVIEW_MD = """# 工具全景
 
 | 级别 | 件数 | 判据 | 迁移动作 |
 |---|---:|---|---|
-| A 直迁 | 85 | 无训练权重，结果不依赖 GSD / 波段顺序 / 时相 | 改 `DORA_DATA` 即可 |
+| A 直迁 | 88 | 无训练权重，结果不依赖 GSD / 波段顺序 / 时相 | 改 `DORA_DATA` 即可 |
 | B 改造 | 12 | 有权重，但输入域相容；精度够「看」不够「出数」 | 守住三条红线，必要时重标定 |
 | C 重训 | 11 | 输入契约不兼容（波段/视角/分辨率/时相） | 重训或重标定 |
 | D 弃用 | 11 | 业务无交集 | 不迁 |
 
-两个维度交叉后最值得注意的一点：**★★★ 的 45 件里，必须重训的 4 件恰好是滑坡、水库、洪水、航拍水体**
+两个维度交叉后最值得注意的一点：**★★★ 的 48 件里，必须重训的 4 件恰好是滑坡、水库、洪水、航拍水体**
 ——也就是淹没范围、水域面积、滑坡这三个业务主指标。骨架能搬，感知要重训。
-本仓库新增的 11 件里，9 件纯算法全在 A 档（8 件地形 + `ras.index`），换国家换卫星照用；
+本仓库新增的 14 件里，12 件纯算法全在 A 档（8 件地形 + `ras.index` + 路网三件），换国家换卫星照用；
 另两件复用已有权重：`seg.landcover` 在 B 档（3 m 以上退化），`seg.helicopter` 在 D 档（业务无关，仅为台账完整）。
 
 ## 为什么这么切，以及各域件数
@@ -928,12 +979,12 @@ OVERVIEW_MD = """# 工具全景
 | 20-承灾体 | 14 | 3 | 建筑、道路、桥梁、车辆、储罐、港口、重建 |
 | 30-地形与地表变化 | 14 | 13 | 两个滑坡模型 + 植被 + 地表覆盖 + 坡度/山影 + **8 件新增地形工具** |
 | 40-栅格分析 | 16 | 11 | 面积、统计、阈值、裁剪、拼接、重采样、矢量化、光谱指数 |
-| 50-矢量与空间关系 | 24 | 6 | 叠加、几何、路网 |
+| 50-矢量与空间关系 | 27 | 9 | 叠加、几何、路网（含新增的断裂诊断/关键性/服务区） |
 | 60-计算与决策 | 15 | 2 | 标量运算、决策规则、编排 |
 | 70-制图与报告 | 13 | 7 | 专题图、拼图、报告页、摘要 |
 | 80-POI-点位 | 8 | 0 | 设施与人口暴露 |
 | 90-其他感知 | 12 | 0 | 与本项目无关，保留为台账完整 |
-| **合计** | **119** | **45** | 上游 108 + 本地扩展 11 |
+| **合计** | **122** | **48** | 上游 108 + 本地扩展 14 |
 
 跨域工具只归主域（如 `ras.diff` 主域在栅格分析，地形页以「相关但不在本域」交叉引用），
 不做重复页面，避免同一件工具两处说法不一致。

@@ -1,0 +1,87 @@
+{
+  "tool": "vec.betweenness",
+  "nodes_total": 300,
+  "edges_total": 206,
+  "weight": "length",
+  "approximate": false,
+  "sample_k": 0,
+  "top_nodes": [
+    {
+      "node": 76,
+      "score": 0.011829,
+      "degree": 4,
+      "xy_rc": [
+        -33971,
+        -12524
+      ]
+    },
+    {
+      "node": 102,
+      "score": 0.01046,
+      "degree": 4,
+      "xy_rc": [
+        -33962,
+        -12523
+      ]
+    },
+    {
+      "node": 69,
+      "score": 0.006801,
+      "degree": 4,
+      "xy_rc": [
+        -34034,
+        -12551
+      ]
+    },
+    "…（共 5 条，此处省略）"
+  ],
+  "top_edges": [
+    {
+      "u": 76,
+      "v": 102,
+      "score": 0.007893,
+      "length_px": 1.0,
+      "damaged": false,
+      "xy_u": [
+        -33971,
+        -12524
+      ],
+      "xy_v": [
+        -33962,
+        -12523
+      ]
+    },
+    {
+      "u": 69,
+      "v": 76,
+      "score": 0.007113,
+      "length_px": 3.0,
+      "damaged": false,
+      "xy_u": [
+        -34034,
+        -12551
+      ],
+      "xy_v": [
+        -33971,
+        -12524
+      ]
+    },
+    {
+      "u": 76,
+      "v": 189,
+      "score": 0.007023,
+      "length_px": 5.0,
+      "damaged": false,
+      "xy_u": [
+        -33971,
+        -12524
+      ],
+      "xy_v": [
+        -33913,
+        -12687
+      ]
+    },
+    "…（共 5 条，此处省略）"
+  ],
+  "critical_edges_geojson": "<temp_dir>/critical_edges_2bdaf8.geojson"
+}

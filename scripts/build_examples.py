@@ -129,6 +129,63 @@ def save_webp(img: Image.Image | np.ndarray, out: Path, max_side: int = MAX_SIDE
     return out
 
 
+def draw_road_graph(G, highlights=(), width: int = 980, height: int = 700) -> np.ndarray:
+    """路网拓扑图：灰线是全部边，``highlights`` 为 [(坐标序列, 颜色)] 覆盖层。
+
+    坐标序列用 (row, col)，与图节点 ``xy`` 一致；纵轴翻转，行号向下增长。
+    """
+    import matplotlib  # noqa: PLC0415
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    pts = [d["xy"] for _, d in G.nodes(data=True) if d.get("xy")]
+    if not pts:
+        return np.full((height, width, 3), 255, np.uint8)
+    arr = np.asarray(pts, dtype=float)
+    c0, r0 = float(arr[:, 1].min()), float(arr[:, 0].min())
+    c1, r1 = float(arr[:, 1].max()), float(arr[:, 0].max())
+
+    fig, ax = plt.subplots(figsize=(width / 100.0, height / 100.0), dpi=100)
+    for _u, _v, d in G.edges(data=True):
+        pix = d.get("pixels") or []
+        if len(pix) < 2:
+            continue
+        ax.plot([p[1] for p in pix], [p[0] for p in pix],
+                color="#b9bec6", lw=1.1, solid_capstyle="round", zorder=1)
+    for coords, color in highlights:
+        if len(coords) < 2:
+            continue
+        ax.plot([p[1] for p in coords], [p[0] for p in coords],
+                color=color, lw=2.4, solid_capstyle="round", zorder=2)
+    pad_c = max((c1 - c0) * 0.02, 5.0)
+    pad_r = max((r1 - r0) * 0.02, 5.0)
+    ax.set_xlim(c0 - pad_c, c1 + pad_c)
+    ax.set_ylim(r1 + pad_r, r0 - pad_r)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    fig.tight_layout(pad=0)
+    fig.canvas.draw()
+    out = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
+    plt.close(fig)
+    return out
+
+
+def _lines_from_geojson(path) -> list[list[tuple]]:
+    """GeoJSON 线段 -> [(row, col), ...] 列表（build_graph 的图没有 img_h 时 y 就是行号）。"""
+    if not path:
+        return []
+    import geopandas as gpd  # noqa: PLC0415
+
+    g = gpd.read_file(path)
+    out = []
+    for geom in g.geometry:
+        if geom is None or geom.is_empty:
+            continue
+        out.append([(float(y), float(x)) for x, y in geom.coords])
+    return out
+
+
 def three_panel(img: np.ndarray, mask: np.ndarray, colors: dict,
                 alpha: float = 0.55) -> np.ndarray:
     """左：输入影像；中：掩膜；右：叠加。文字说明写在文档里，不画在图内。"""
@@ -378,6 +435,22 @@ def fixtures() -> dict[str, Path]:
 
             shutil.copy(src, produced)
     F["graph"] = produced
+
+    # 灾损版：把 5% 的边标成 damaged，给 isolation_report 用（固定 seed，图可复现）
+    damaged_gp = FIX / "graph_damaged.graphml"
+    if not damaged_gp.exists():
+        import random  # noqa: PLC0415
+
+        import networkx as nx  # noqa: PLC0415
+        from networkx.readwrite import read_graphml, write_graphml  # noqa: PLC0415
+
+        G = read_graphml(str(produced))
+        pairs = list(G.edges)
+        random.seed(7)
+        for u, v in random.sample(pairs, max(1, int(len(pairs) * 0.05))):
+            G[u][v]["damaged"] = True
+        write_graphml(G, str(damaged_gp))
+    F["graph_damaged"] = damaged_gp
     return F
 
 
@@ -1452,6 +1525,68 @@ def ex_build_graph(F):
                 note="**MultiLineString 会直接报错**（`Sub-geometries may have coordinate sequences`），"
                      "建图前要先 `explode` 成单部件。")
 
+
+@example("vec.isolation_report")
+def ex_isolation(F):
+    import networkx as nx  # noqa: PLC0415
+
+    from dora.tools.analysis import _load_graph_graphml  # noqa: PLC0415
+
+    G = _load_graph_graphml(str(F["graph"]))
+    main = max(nx.connected_components(G), key=len)
+    hub = max(main, key=lambda n: G.degree(n))
+    oy, ox = G.nodes[hub]["xy"]
+    args = {"graph_path": str(F["graph_damaged"]), "pixel_size_m": 0.2,
+            "top_n": 5, "origin": [int(oy), int(ox)]}
+    res = run_tool(E("vec.isolation_report"), **args)
+    lines = _lines_from_geojson(res.get("island_geojson"))
+    fig = draw_road_graph(G, [(seg, "#d62728") for seg in lines])
+    return dict(args=args, result=res,
+                figures={"out": fig},
+                inputs=["Tokyo OSM 路网（300 节点 / 206 边），人为把 5% 的边标成损毁"],
+                caption="灰：路网；红：断路后新增的孤立碎片",
+                note=f"无损伤时 0 个孤岛；切 5% 后报出 {res.get('island_count')} 个新增碎片。"
+                     "注意示例图的 `length` 是坐标步数而非米，`pixel_size_m` 只影响长度换算。")
+
+@example("vec.betweenness")
+def ex_betweenness(F):
+    from dora.tools.analysis import _load_graph_graphml  # noqa: PLC0415
+
+    G = _load_graph_graphml(str(F["graph"]))
+    args = {"graph_path": str(F["graph"]), "top_k": 5}
+    res = run_tool(E("vec.betweenness"), **args)
+    lines = _lines_from_geojson(res.get("critical_edges_geojson"))
+    fig = draw_road_graph(G, [(seg, "#e07b00") for seg in lines])
+    top = res["top_nodes"][0] if res.get("top_nodes") else {}
+    return dict(args=args, result=res,
+                figures={"out": fig},
+                inputs=["Tokyo OSM 路网（300 节点 / 206 边）"],
+                caption="灰：路网；橙：介数最高的 5 条边",
+                note=f"介数最高的节点是 {top.get('node')} 号（度 {top.get('degree')}，"
+                     f"score {top.get('score')}）——路口越「必经」，分数越高。")
+
+@example("vec.service_area")
+def ex_service_area(F):
+    import networkx as nx  # noqa: PLC0415
+
+    from dora.tools.analysis import _load_graph_graphml  # noqa: PLC0415
+
+    G = _load_graph_graphml(str(F["graph"]))
+    main = max(nx.connected_components(G), key=len)
+    hub = max(main, key=lambda n: G.degree(n))
+    oy, ox = G.nodes[hub]["xy"]
+    args = {"graph_path": str(F["graph"]), "origins": [[int(oy), int(ox)]],
+            "radius_m": 500, "pixel_size_m": 0.2}
+    res = run_tool(E("vec.service_area"), **args)
+    lines = _lines_from_geojson(res.get("service_edges_geojson"))
+    fig = draw_road_graph(G, [(seg, "#1f77b4") for seg in lines])
+    return dict(args=args, result=res,
+                figures={"out": fig},
+                inputs=["Tokyo OSM 路网（300 节点 / 206 边），起点取最大分量的枢纽节点"],
+                caption="灰：路网；蓝：500 m 预算内可达的路段",
+                note=f"可达 {res.get('reachable_nodes')} 个节点 / {res.get('reachable_length_m')} m；"
+                     f"凸包 {res.get('hull_area_km2')} km²（上界）。示例图的边长是坐标步数，"
+                     "半径因此偏大——真实业务要先确认 `length` 的单位。")
 
 @example("vec.voronoi")
 def ex_voronoi(F):

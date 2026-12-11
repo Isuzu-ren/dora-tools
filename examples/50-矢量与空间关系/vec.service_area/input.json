@@ -1,0 +1,11 @@
+{
+  "graph_path": "<work>/fixtures/graph.graphml",
+  "origins": [
+    [
+      -33956,
+      -12520
+    ]
+  ],
+  "radius_m": 500,
+  "pixel_size_m": 0.2
+}

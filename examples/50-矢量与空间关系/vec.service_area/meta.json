@@ -1,0 +1,13 @@
+{
+  "tool": "vec.service_area",
+  "inputs": [
+    "Tokyo OSM 路网（300 节点 / 206 边），起点取最大分量的枢纽节点"
+  ],
+  "figures": {
+    "out": "out.webp"
+  },
+  "caption": "灰：路网；蓝：500 m 预算内可达的路段",
+  "note": "可达 44 个节点 / 23.48 m；凸包 0.004082 km²（上界）。示例图的边长是坐标步数，半径因此偏大——真实业务要先确认 `length` 的单位。",
+  "status": "real",
+  "wall_time_s": 0.29
+}

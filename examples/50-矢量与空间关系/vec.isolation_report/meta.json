@@ -1,0 +1,13 @@
+{
+  "tool": "vec.isolation_report",
+  "inputs": [
+    "Tokyo OSM 路网（300 节点 / 206 边），人为把 5% 的边标成损毁"
+  ],
+  "figures": {
+    "out": "out.webp"
+  },
+  "caption": "灰：路网；红：断路后新增的孤立碎片",
+  "note": "无损伤时 0 个孤岛；切 5% 后报出 8 个新增碎片。注意示例图的 `length` 是坐标步数而非米，`pixel_size_m` 只影响长度换算。",
+  "status": "real",
+  "wall_time_s": 0.07
+}

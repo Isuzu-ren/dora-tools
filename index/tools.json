@@ -7688,6 +7688,147 @@
     ]
   },
   {
+    "name": "vec.betweenness",
+    "func": "vec_betweenness",
+    "module": "analysis",
+    "source": "src/dora/tools/analysis.py",
+    "lineno": 4541,
+    "loc": 84,
+    "signature": "graph_path: str, top_k: int=10, weight: str='length', sample_k: int=0, drop_damaged: bool=False",
+    "params": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "top_k",
+        "type": "int",
+        "required": false,
+        "default": "10"
+      },
+      {
+        "name": "weight",
+        "type": "str",
+        "required": false,
+        "default": "'length'"
+      },
+      {
+        "name": "sample_k",
+        "type": "int",
+        "required": false,
+        "default": "0"
+      },
+      {
+        "name": "drop_damaged",
+        "type": "bool",
+        "required": false,
+        "default": "False"
+      }
+    ],
+    "docstring": "Description:\nRank nodes and edges of a road network by betweenness centrality: how many shortest paths\nrun through them. High scores mark the bridges, chokepoints and junctions whose loss splits\nthe network, so this is the \"where to guard / where to pre-position\" list.\n\nExact centrality is O(V*E); pass `sample_k` to estimate it on large graphs (Brandes sampling).\n\nParameters:\n- graph_path (str): Path to the .graphml produced by vec.build_graph\n- top_k (int): How many nodes and edges to return (default 10)\n- weight (str): \"length\" for metre-equivalent path cost, \"none\" for hop count (default \"length\")\n- sample_k (int): Number of source nodes sampled; 0 = exact (default 0)\n- drop_damaged (bool): Exclude edges already marked damaged (default False)\n\nReturns:\n- nodes_total (int): Nodes in the graph\n- edges_total (int): Edges after optional removal of damaged ones\n- weight (str): \"length\" or \"none\", echoing the cost used\n- approximate (bool): True when `sample_k` was used\n- sample_k (int): Source nodes sampled; 0 for an exact run\n- top_nodes (list): Each node's id, score, degree and xy_rc\n- top_edges (list): Each edge's u, v, score, length_px, damaged flag and endpoints\n- critical_edges_geojson (str|null): The returned top edges as GeoJSON, for mapping",
+    "artifacts": [],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "★★★",
+    "transfer": "A",
+    "usage": "路网关键节点与路段排序（介数），找桥梁、咽喉与值守点",
+    "dep": "networkx",
+    "domain": "vector",
+    "has_try": true,
+    "desc_cn": "路网关键节点与路段排序（介数），找桥梁、咽喉与值守点",
+    "desc_raw": "Rank nodes and edges of a road network by betweenness centrality: how many shortest paths run through them. High scores mark the bridges, chokepoints and junctions whose loss splits the network, so this is the \"where to guard / where to pre-position\" list. Exact centrality is O(V*E); pass `sample_k` to estimate it on large graphs (Brandes sampling).",
+    "params_doc": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "路网图文件路径"
+      },
+      {
+        "name": "top_k",
+        "type": "int",
+        "required": false,
+        "default": "10",
+        "desc": "取前 k 个"
+      },
+      {
+        "name": "weight",
+        "type": "str",
+        "required": false,
+        "default": "'length'",
+        "desc": "权重"
+      },
+      {
+        "name": "sample_k",
+        "type": "int",
+        "required": false,
+        "default": "0",
+        "desc": "采样源点数；>0 时用近似介数，结果标记 `approximate`"
+      },
+      {
+        "name": "drop_damaged",
+        "type": "bool",
+        "required": false,
+        "default": "False",
+        "desc": "是否剔除已标记受损的边"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "nodes_total",
+        "type": "int",
+        "desc": "Nodes in the graph"
+      },
+      {
+        "name": "edges_total",
+        "type": "int",
+        "desc": "Edges after optional removal of damaged ones"
+      },
+      {
+        "name": "weight",
+        "type": "str",
+        "desc": "\"length\" or \"none\", echoing the cost used"
+      },
+      {
+        "name": "approximate",
+        "type": "bool",
+        "desc": "True when `sample_k` was used"
+      },
+      {
+        "name": "sample_k",
+        "type": "int",
+        "desc": "Source nodes sampled; 0 for an exact run"
+      },
+      {
+        "name": "top_nodes",
+        "type": "list",
+        "desc": "Each node's id, score, degree and xy_rc"
+      },
+      {
+        "name": "top_edges",
+        "type": "list",
+        "desc": "Each edge's u, v, score, length_px, damaged flag and endpoints"
+      },
+      {
+        "name": "critical_edges_geojson",
+        "type": "str|null",
+        "desc": "The returned top edges as GeoJSON, for mapping"
+      }
+    ],
+    "boundary": "介数衡量的是**最短路径经过它的次数**，不是「这条路多重要」的全部。一条绕得很远的备用路介数可能很低，灾时却是唯一通道——要和 `vec.isolation_report` 一起看：先看断开后是否新增孤岛，再看介数排序。",
+    "pitfall": "`weight=\"length\"` 按边长加权，而边长的单位取决于图的来源：从影像骨架建的图是**像素**，从矢量路网建的图是**坐标单位**。排序通常一致，但归一化后的数值不可跨数据集比较。",
+    "tip": "精确介数 O(V·E)：300 节点 / 206 边 0.16 s。上万节点要用 `sample_k`（如 200）近似，返回 `approximate: true` 时只用于排序、不要报绝对值。桥上设防、物资前置点、通信中继都按这个排序挑。",
+    "related": [
+      "vec.isolation_report",
+      "vec.repair_min_edges",
+      "vec.build_graph",
+      "vec.graph_shortest_path"
+    ]
+  },
+  {
     "name": "vec.buffer",
     "func": "vec_buffer",
     "module": "analysis",
@@ -8640,6 +8781,177 @@
     "related": []
   },
   {
+    "name": "vec.isolation_report",
+    "func": "vec_isolation_report",
+    "module": "analysis",
+    "source": "src/dora/tools/analysis.py",
+    "lineno": 4413,
+    "loc": 101,
+    "signature": "graph_path: str, pixel_size_m: float=1.0, origin: Optional[ListInt]=None, top_n: int=10, max_snap_px: int=SNAP_BUFFER_PX",
+    "params": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "float",
+        "required": false,
+        "default": "1.0"
+      },
+      {
+        "name": "origin",
+        "type": "Optional[ListInt]",
+        "required": false,
+        "default": "None"
+      },
+      {
+        "name": "top_n",
+        "type": "int",
+        "required": false,
+        "default": "10"
+      },
+      {
+        "name": "max_snap_px",
+        "type": "int",
+        "required": false,
+        "default": "SNAP_BUFFER_PX"
+      }
+    ],
+    "docstring": "Description:\nReport which parts of a road network get cut off after disaster blockages.\nRemoves damaged edges, compares connectivity against the intact network, and lists every\nisolated island with its node count, road length and location. Give `origin` (a depot or\nrescue base) to answer \"how much is still reachable from here\" instead of \"what is largest\".\n\nConnectivity is node-based on an undirected graph: two parts that only touch at a damaged\nedge count as separated, which is what a field commander means by \"the road is out\".\n\nIslands are counted per pre-disaster component, so only fragments *created* by the\nblockages are reported — a graph that was already fragmented (vector road layers often\nare) does not inflate the count with pieces that were never connected.\n\nParameters:\n- graph_path (str): Path to the .graphml produced by vec.build_graph\n- pixel_size_m (float): Pixel size in metres, for length conversion (default 1.0)\n- origin (list[int], optional): Depot as [row, col]; snapped to the nearest road pixel\n- top_n (int): How many islands to list, largest first (default 10)\n- max_snap_px (int): Snap tolerance for `origin`, in pixels (default 10)\n\nReturns:\n- nodes_total (int): Nodes in the graph\n- edges_total (int): Edges before any removal\n- damaged_edges_removed (int): How many blocked edges were dropped\n- components_before (int): Connected components with all edges present\n- components_after (int): Connected components after removing blocked edges\n- fragmentation_before (float): 1 - largest component's share of nodes, before\n- fragmentation_after (float): Same ratio, after removal\n- largest_component_nodes_after (int): Nodes in the largest surviving component\n- island_count (int): Fragments created by the blockages\n- islands (list): Each fragment's rank, node_count, edge_count, length_m, centroid_rc, bbox_rc\n- origin_reachable_nodes (int): Nodes still reachable from `origin`; only when given\n- origin_unreachable_nodes (int): Nodes cut off from `origin`; only when given\n- origin_snap (dict): snapped_rc, snap_distance_px, snap_failed\n- island_geojson (str|null): Edges of the listed islands, or null when nothing is cut off",
+    "artifacts": [],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "★★★",
+    "transfer": "A",
+    "usage": "灾后路网断裂诊断：新增孤岛、碎片规模、基地可达性",
+    "dep": "networkx / geopandas",
+    "domain": "vector",
+    "has_try": true,
+    "desc_cn": "灾后路网断裂诊断：新增孤岛、碎片规模、基地可达性",
+    "desc_raw": "Report which parts of a road network get cut off after disaster blockages. Removes damaged edges, compares connectivity against the intact network, and lists every isolated island with its node count, road length and location. Give `origin` (a depot or rescue base) to answer \"how much is still reachable from here\" instead of \"what is largest\". Connectivity is node-based on an undirected graph: two parts that only touch at a damaged edge count as separated, which is what a field commander means by \"the road is out\". Islands are counted per pre-disaster component, so only fragments *created* by ",
+    "params_doc": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "路网图文件路径"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "float",
+        "required": false,
+        "default": "1.0",
+        "desc": "像元边长（米）。掩膜无地理参考时必须显式给出"
+      },
+      {
+        "name": "origin",
+        "type": "Optional[ListInt]",
+        "required": false,
+        "default": "None",
+        "desc": "救援基地/指挥部坐标 `[行, 列]`，会吸附到最近的路网"
+      },
+      {
+        "name": "top_n",
+        "type": "int",
+        "required": false,
+        "default": "10",
+        "desc": "取前 n 项"
+      },
+      {
+        "name": "max_snap_px",
+        "type": "int",
+        "required": false,
+        "default": "SNAP_BUFFER_PX",
+        "desc": "吸附容差（像素），超出即判吸附失败"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "nodes_total",
+        "type": "int",
+        "desc": "Nodes in the graph"
+      },
+      {
+        "name": "edges_total",
+        "type": "int",
+        "desc": "Edges before any removal"
+      },
+      {
+        "name": "damaged_edges_removed",
+        "type": "int",
+        "desc": "How many blocked edges were dropped"
+      },
+      {
+        "name": "components_before",
+        "type": "int",
+        "desc": "Connected components with all edges present"
+      },
+      {
+        "name": "components_after",
+        "type": "int",
+        "desc": "Connected components after removing blocked edges"
+      },
+      {
+        "name": "fragmentation_before",
+        "type": "float",
+        "desc": "1 - largest component's share of nodes, before"
+      },
+      {
+        "name": "fragmentation_after",
+        "type": "float",
+        "desc": "Same ratio, after removal"
+      },
+      {
+        "name": "largest_component_nodes_after",
+        "type": "int",
+        "desc": "Nodes in the largest surviving component"
+      },
+      {
+        "name": "island_count",
+        "type": "int",
+        "desc": "Fragments created by the blockages"
+      },
+      {
+        "name": "islands",
+        "type": "list",
+        "desc": "Each fragment's rank, node_count, edge_count, length_m, centroid_rc, bbox_rc"
+      },
+      {
+        "name": "origin_reachable_nodes",
+        "type": "int",
+        "desc": "Nodes still reachable from `origin`; only when given"
+      },
+      {
+        "name": "origin_unreachable_nodes",
+        "type": "int",
+        "desc": "Nodes cut off from `origin`; only when given"
+      },
+      {
+        "name": "origin_snap",
+        "type": "dict",
+        "desc": "snapped_rc, snap_distance_px, snap_failed"
+      },
+      {
+        "name": "island_geojson",
+        "type": "str|null",
+        "desc": "Edges of the listed islands, or null when nothing is cut off"
+      }
+    ],
+    "boundary": "只报告**因断路新增**的碎片：把每个灾前分量拆开，最大块之外的部分才算孤岛。输入图本身不连通（矢量路网常见，实测示例图 300 节点有 102 个分量）时 `islands` 为空是正常的——此时看 `components_before/after` 与 `fragmentation` 更有用。连通性只看拓扑、不看绕行距离：断一座桥后要绕 30 km 的两岸仍算两个孤岛，这是有意的。",
+    "pitfall": "`fragmentation` 是**节点口径**（1 − 最大分量节点数 / 总节点数）。节点在路口密集、在长直路段稀疏，所以它不等于面积或人口占比。要换算成「多少人被隔离」，得把孤岛GeoJSON 叠人口或居民点（`vec.intersect` + `poi.*`）。",
+    "tip": "给 `origin`（指挥部/仓库）时返回「从这里还能到多少节点」，比「最大碎片是谁」更接近实际调度问题。实测 300 节点 / 206 边的矢量路网：无损伤 0.02 s、切断 5% 的边 0.05 s（报出 8 个新增孤岛）。",
+    "related": [
+      "vec.repair_min_edges",
+      "vec.betweenness",
+      "vec.service_area",
+      "vec.intersect"
+    ]
+  },
+  {
     "name": "vec.kbuffer",
     "func": "vec_kbuffer",
     "module": "analysis",
@@ -9441,7 +9753,7 @@
       }
     ],
     "boundary": "它回答的是**一条路径**的抢通清单：给起终点，跑一遍带罚分的最短路，把这条路上 `damaged` 的边列出来。**不是**「用最少的边把整个路网连通」——全局最小连通修复是另一个问题（近似解是指定生成树/斯坦纳树），本工具没有做。",
-    "pitfall": "起终点省略时会自动取「最大连通分量里编号最小的点」和「距它最远的点」，这时结果只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，得先移除受损边再看连通分量，那是另一件事。",
+    "pitfall": "起终点省略时会自动取「最大连通分量里编号最小的点」和「距它最远的点」，这时结果只说明这两点之间怎么走，不代表全网。要判断「哪些居民点被孤立」，用`vec.isolation_report`（它移除受损边后按分量报告）。",
     "tip": "溃堤、断路场景下把起终点设成「指挥部 → 受灾点」，返回的 `repair_edges` 就是要抢通的路段清单。",
     "related": [
       "vec.build_graph",
@@ -9523,6 +9835,193 @@
     "pitfall": "",
     "tip": "",
     "related": []
+  },
+  {
+    "name": "vec.service_area",
+    "func": "vec_service_area",
+    "module": "analysis",
+    "source": "src/dora/tools/analysis.py",
+    "lineno": 4659,
+    "loc": 137,
+    "signature": "graph_path: str, origins: ListListInt, radius_m: float=1000.0, pixel_size_m: float=1.0, drop_damaged: bool=True, max_snap_px: int=SNAP_BUFFER_PX, hull: bool=True",
+    "params": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "origins",
+        "type": "ListListInt",
+        "required": true,
+        "default": null
+      },
+      {
+        "name": "radius_m",
+        "type": "float",
+        "required": false,
+        "default": "1000.0"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "float",
+        "required": false,
+        "default": "1.0"
+      },
+      {
+        "name": "drop_damaged",
+        "type": "bool",
+        "required": false,
+        "default": "True"
+      },
+      {
+        "name": "max_snap_px",
+        "type": "int",
+        "required": false,
+        "default": "SNAP_BUFFER_PX"
+      },
+      {
+        "name": "hull",
+        "type": "bool",
+        "required": false,
+        "default": "True"
+      }
+    ],
+    "docstring": "Description:\nCompute the area reachable from one or more facilities along the road network within a\ndistance budget (an isochrone-style service area). Damaged edges are excluded by default,\nso the result reflects the post-disaster network rather than the pre-disaster map.\n\nReach is measured along the road centreline, not as a straight-line buffer. An edge that\nis only partly inside the budget contributes its in-budget share, linearly interpolated.\n\nParameters:\n- graph_path (str): Path to the .graphml produced by vec.build_graph\n- origins (list[list[int]]): Facilities as [row, col]; each is snapped to the nearest road junction\n- radius_m (float): Travel budget in metres (default 1000)\n- pixel_size_m (float): Pixel size in metres (default 1.0)\n- drop_damaged (bool): Exclude damaged edges (default True)\n- max_snap_px (int): Snap tolerance in pixels (default 10)\n- hull (bool): Also write a convex hull of the reachable roads (default True)\n\nReturns:\n- radius_m (float): Travel budget echoed back\n- radius_px (float): The same budget converted to pixels\n- pixel_size_m (float): Pixel size used for the conversion\n- drop_damaged (bool): Whether damaged edges were excluded\n- origins (list): Per-origin input_rc, snapped_rc, snap_distance_px, snap_failed, reachable_nodes, reachable_length_m\n- origins_used (int): Origins that snapped successfully\n- reachable_nodes (int): Union of reachable nodes over all origins\n- reachable_length_m (float): Road length reachable across all origins\n- hull_area_km2 (float|null): Convex hull area; an upper bound, not the true served area\n- hull_note (str): Reminder that the hull overestimates coverage\n- service_edges_geojson (str|null): Fully reachable edges\n- service_hull_geojson (str|null): Hull polygon",
+    "artifacts": [],
+    "guarded": false,
+    "origin": "extension",
+    "relevance": "★★★",
+    "transfer": "A",
+    "usage": "沿路网的等距/等时服务区，设施覆盖与盲区评估",
+    "dep": "networkx / shapely",
+    "domain": "vector",
+    "has_try": true,
+    "desc_cn": "沿路网的等距/等时服务区，设施覆盖与盲区评估",
+    "desc_raw": "Compute the area reachable from one or more facilities along the road network within a distance budget (an isochrone-style service area). Damaged edges are excluded by default, so the result reflects the post-disaster network rather than the pre-disaster map. Reach is measured along the road centreline, not as a straight-line buffer. An edge that is only partly inside the budget contributes its in-budget share, linearly interpolated.",
+    "params_doc": [
+      {
+        "name": "graph_path",
+        "type": "str",
+        "required": true,
+        "default": null,
+        "desc": "路网图文件路径"
+      },
+      {
+        "name": "origins",
+        "type": "ListListInt",
+        "required": true,
+        "default": null,
+        "desc": "设施坐标列表 `[[行, 列], ...]`，每个都会吸附到最近的路口"
+      },
+      {
+        "name": "radius_m",
+        "type": "float",
+        "required": false,
+        "default": "1000.0",
+        "desc": "半径（米）"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "float",
+        "required": false,
+        "default": "1.0",
+        "desc": "像元边长（米）。掩膜无地理参考时必须显式给出"
+      },
+      {
+        "name": "drop_damaged",
+        "type": "bool",
+        "required": false,
+        "default": "True",
+        "desc": "是否剔除已标记受损的边"
+      },
+      {
+        "name": "max_snap_px",
+        "type": "int",
+        "required": false,
+        "default": "SNAP_BUFFER_PX",
+        "desc": "吸附容差（像素），超出即判吸附失败"
+      },
+      {
+        "name": "hull",
+        "type": "bool",
+        "required": false,
+        "default": "True",
+        "desc": "是否输出可达路网的凸包（面积是上界）"
+      }
+    ],
+    "returns_doc": [
+      {
+        "name": "radius_m",
+        "type": "float",
+        "desc": "Travel budget echoed back"
+      },
+      {
+        "name": "radius_px",
+        "type": "float",
+        "desc": "The same budget converted to pixels"
+      },
+      {
+        "name": "pixel_size_m",
+        "type": "float",
+        "desc": "Pixel size used for the conversion"
+      },
+      {
+        "name": "drop_damaged",
+        "type": "bool",
+        "desc": "Whether damaged edges were excluded"
+      },
+      {
+        "name": "origins",
+        "type": "list",
+        "desc": "Per-origin input_rc, snapped_rc, snap_distance_px, snap_failed, reachable_nodes, reachable_length_m"
+      },
+      {
+        "name": "origins_used",
+        "type": "int",
+        "desc": "Origins that snapped successfully"
+      },
+      {
+        "name": "reachable_nodes",
+        "type": "int",
+        "desc": "Union of reachable nodes over all origins"
+      },
+      {
+        "name": "reachable_length_m",
+        "type": "float",
+        "desc": "Road length reachable across all origins"
+      },
+      {
+        "name": "hull_area_km2",
+        "type": "float|null",
+        "desc": "Convex hull area; an upper bound, not the true served area"
+      },
+      {
+        "name": "hull_note",
+        "type": "str",
+        "desc": "Reminder that the hull overestimates coverage"
+      },
+      {
+        "name": "service_edges_geojson",
+        "type": "str|null",
+        "desc": "Fully reachable edges"
+      },
+      {
+        "name": "service_hull_geojson",
+        "type": "str|null",
+        "desc": "Hull polygon"
+      }
+    ],
+    "boundary": "距离沿**路网中心线**算，不是直线缓冲。**不区分方向与通行能力**：单行道、限重桥、拥堵都不建模，`radius_m` 是「沿路走多远」，不是「开车几分钟」。要做等时圈，先按路段限速把 `length` 换成时间再调。",
+    "pitfall": "`origins` 吸附到最近的**路口/端点**而不是边中点（多设施合并需要稳定的节点编号），`snap_distance_px` 就是这次吸附的偏差，超过 `max_snap_px` 判失败。`hull_area_km2` 是凸包，**是上界不是覆盖面积**——路网放射状时能差好几倍。",
+    "tip": "跨界的边按剩余预算线性折算（走 60% 就计 60%），所以 `reachable_length_m` 是连续值、不是整边之和；多设施时 `reachable_nodes` 取并集、边长取每条边的最大贡献，不重复计。实测 300 节点图 0.03–0.04 s。",
+    "related": [
+      "vec.isolation_report",
+      "vec.graph_shortest_path",
+      "vec.buffer",
+      "poi.filter_by_damage"
+    ]
   },
   {
     "name": "vec.simplify",
